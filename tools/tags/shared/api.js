@@ -42,10 +42,12 @@ export async function sheetState(fetch, { org, repo }, path) {
   return published >= Math.floor(item.lastModified / 1000) * 1000 ? 'live' : 'pending';
 }
 
+// preview first, then live: publishing needs the previewed copy
 export async function publish(fetch, { org, repo }, path) {
-  for (const step of ['preview', 'live']) {
-    // eslint-disable-next-line no-await-in-loop
+  const run = async (step, verb) => {
     const resp = await fetch(`${ADMIN}/${step}/${org}/${repo}/main${path}`, { method: 'POST' });
-    if (!resp.ok) throw new Error(`Could not ${step === 'live' ? 'publish' : 'preview'} ${path} (${resp.status})`);
-  }
+    if (!resp.ok) throw new Error(`Could not ${verb} ${path} (${resp.status})`);
+  };
+  await run('preview', 'preview');
+  await run('live', 'publish');
 }
