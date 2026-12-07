@@ -143,6 +143,25 @@ export const pageUrl = (path) => {
   return url.startsWith('/') ? url : `/${url}`;
 };
 
+// what to call a page, since a bare "/" reads like a missing value: "Home page" for the site's
+// root, otherwise its main heading, the title in its Metadata table, or its address in words
+export function pageName(url, html = '') {
+  if (url === '/') return 'Home page';
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const heading = doc.querySelector('h1')?.textContent.trim();
+  if (heading) return heading;
+  const titleRow = [...doc.querySelectorAll('.metadata > div')]
+    .find((row) => row.children[0]?.textContent.trim().toLowerCase() === 'title');
+  const title = titleRow?.children[1]?.textContent.trim();
+  if (title) return title;
+  const last = decodeURIComponent(url.split('/').filter(Boolean).pop() || '')
+    .replace(/[-_]+/g, ' ').trim();
+  return url.endsWith('/') ? `${last} home page` : last;
+}
+
+// a page in a list of addresses
+export const pageLabel = (url) => (url === '/' ? 'Home page (/)' : url);
+
 export const splitTags = (value) => String(value ?? '').split(',').map((id) => id.trim()).filter(Boolean);
 
 export const readTags = (rows, url) => splitTags(rows.find((row) => row.URL === url)?.Tags);

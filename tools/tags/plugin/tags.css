@@ -44,13 +44,32 @@ body {
   gap: 8px;
 
   h1 {
+    flex: none;
     margin: 0;
     font-size: 18px;
   }
 }
 
+/* one line each, cut with "…"; the full text is on hover and read in full by screen readers */
 .tags-page {
+  flex: 1;
+  display: grid;
   margin: 0;
+  min-width: 0;
+}
+
+.tags-page-name,
+.tags-page-url {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tags-page-name {
+  font-weight: 600;
+}
+
+.tags-page-url {
   color: var(--tags-muted);
   font-family: ui-monospace, monospace;
   font-size: 12px;

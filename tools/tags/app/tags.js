@@ -2,7 +2,7 @@
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, index, serializeTaxonomy, uniqueId, nameProblem, descendants, label, usage,
-  pagesFor,
+  pagesFor, pageLabel,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, sheetState, publish,
@@ -70,13 +70,27 @@ function editUrl(url) {
   return `https://da.live/edit#/${site.org}/${site.repo}${path}`;
 }
 
+// what each column holds, said once at its top, so nobody needs to know AEM's terms already
+function columnHelp(owner) {
+  if (!owner) return { title: 'Namespaces', text: 'Top-level groups of tags, like a site or a brand.' };
+  if (isNamespace(owner)) return { title: `Tags in ${owner.name}`, text: 'What authors pick. A tag can hold narrower tags inside it.' };
+  return { title: `Tags in ${owner.name}`, text: `Narrower tags inside ${owner.name}. Authors can pick ${owner.name} or these.` };
+}
+
 function renderBrowser() {
   registry = [];
   const trail = selected ? trailOf(selected) : [];
   const columns = [null, ...trail];
   browser.replaceChildren(...columns.map((owner, depth) => {
     const nodes = owner ? owner.children : tax.namespaces;
-    const list = el('ul', { class: 'app-column', 'aria-label': owner ? owner.name : 'Namespaces' });
+    const help = columnHelp(owner);
+    const head = el(
+      'div',
+      { class: 'app-column-head' },
+      el('p', { class: 'app-column-title' }, help.title),
+      el('p', { class: 'app-column-text', id: `column-${depth}` }, help.text),
+    );
+    const list = el('ul', { class: 'app-column', 'aria-label': help.title, 'aria-describedby': `column-${depth}` });
     nodes.forEach((node) => {
       registry.push(node);
       const count = isNamespace(node) ? 0 : pageCount(node);
@@ -101,9 +115,9 @@ function renderBrowser() {
       {
         type: 'button', class: 'app-add', 'data-action': 'add', 'data-depth': depth,
       },
-      owner ? `+ Add to ${owner.name}` : '+ Add namespace',
+      owner ? `+ Add tag in ${owner.name}` : '+ Add namespace',
     );
-    return el('div', { class: 'app-column-wrap' }, list, addBtn);
+    return el('div', { class: 'app-column-wrap' }, head, list, addBtn);
   }));
 }
 
@@ -121,7 +135,10 @@ function renderPages(node) {
     { class: 'app-pages' },
     el('h3', {}, heading),
     toggle,
-    pages.length ? el('ul', {}, ...pages.map((url) => el('li', {}, el('a', { href: editUrl(url), target: '_blank', rel: 'noopener' }, url)))) : '',
+    // one line per page, cut with "…" to fit the panel; the full address is on hover
+    pages.length ? el('ul', {}, ...pages.map((url) => el('li', {}, el('a', {
+      href: editUrl(url), target: '_blank', rel: 'noopener', title: pageLabel(url),
+    }, pageLabel(url))))) : '',
   );
 }
 
@@ -161,27 +178,46 @@ function renderDelete(node) {
   );
 }
 
+// with nothing selected: how the levels fit together, with an example, and where to start
+function renderGuide() {
+  const tagged = new Set([...used.values()].flatMap((pages) => [...pages])).size;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const step = (term, text) => el('li', {}, el('strong', {}, term), text);
+  details.replaceChildren(
+    el('h2', {}, 'How tags are organized'),
+    el(
+      'ol',
+      { class: 'app-guide' },
+      step('Namespace: ', 'a top-level group of tags, like a site or a brand. For example Avanade.'),
+      step('Tags: ', 'what authors pick for a page. For example Industry.'),
+      step('Tags inside tags: ', 'narrower choices. For example Industry › Healthcare.'),
+    ),
+    el('p', { class: 'app-hint' }, 'Authors see the names in the Tags plugin. Pages store each tag\'s ID, so renaming a tag never breaks a page.'),
+    tax.namespaces.length
+      ? el('p', {}, `${plural(tax.tags.length, 'tag')} in ${plural(tax.namespaces.length, 'namespace')}, on ${plural(tagged, 'tagged page')}. Pick one to edit it, see where it's used, move or delete it.`)
+      : el('p', {}, 'No tags yet. Start with ', el('strong', {}, '+ Add namespace'), '.'),
+  );
+}
+
 function renderDetails() {
   if (!selected) {
-    const tagged = new Set([...used.values()].flatMap((pages) => [...pages])).size;
-    details.replaceChildren(
-      el('h2', {}, 'Taxonomy'),
-      el('p', {}, `${tax.tags.length} tags in ${tax.namespaces.length} namespace${tax.namespaces.length === 1 ? '' : 's'}, on ${tagged} tagged page${tagged === 1 ? '' : 's'}.`),
-      el('p', { class: 'app-hint' }, 'Pick a namespace or tag to edit it, see where it\'s used, move or delete it.'),
-    );
+    renderGuide();
     return;
   }
   const node = selected;
   const tag = !isNamespace(node);
   details.replaceChildren(
+    el('p', { class: 'app-kind' }, tag ? 'Tag' : 'Namespace'),
     el('h2', {}, nameOf(node)),
     el('label', { for: 'name' }, 'Name'),
+    el('p', { id: 'name-help', class: 'app-hint' }, tag ? 'What authors see in the Tags plugin.' : 'Authors see it as a heading over its tags in the Tags plugin.'),
     el('input', {
-      id: 'name', type: 'text', value: node.name, autocomplete: 'off', 'aria-invalid': problem ? 'true' : undefined, 'aria-describedby': 'name-problem',
+      id: 'name', type: 'text', value: node.name, autocomplete: 'off', 'aria-invalid': problem ? 'true' : undefined, 'aria-describedby': 'name-help name-problem',
     }),
     el('p', { id: 'name-problem', class: 'app-problem' }, problem),
     el('label', { for: 'description' }, 'Description'),
-    el('textarea', { id: 'description', rows: 2 }, node.description),
+    el('p', { id: 'description-help', class: 'app-hint' }, 'Shown when authors hover, to tell similar ones apart.'),
+    el('textarea', { id: 'description', rows: 2, 'aria-describedby': 'description-help' }, node.description),
     tag ? el(
       'div',
       { class: 'app-id' },

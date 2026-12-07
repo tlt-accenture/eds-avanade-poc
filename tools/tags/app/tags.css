@@ -117,8 +117,13 @@ textarea {
   }
 }
 
+/* columns share one grid (heading, list, add button), so headings of different lengths still
+   line up the lists */
 .app-browser {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 210px;
+  grid-template-rows: auto 1fr auto;
   min-height: 360px;
   overflow-x: auto;
   border: 1px solid var(--app-line);
@@ -126,10 +131,30 @@ textarea {
 }
 
 .app-column-wrap {
-  flex: 0 0 210px;
-  display: flex;
-  flex-direction: column;
+  grid-row: span 3;
+  display: grid;
+  grid-template-rows: subgrid;
   border-inline-end: 1px solid var(--app-line);
+}
+
+.app-column-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--app-line);
+}
+
+.app-column-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-column-text {
+  margin: 2px 0 0;
+  color: var(--app-muted);
+  font-size: 12px;
 }
 
 .app-column {
@@ -182,7 +207,7 @@ textarea {
 }
 
 .app-add {
-  margin: auto 8px 8px;
+  margin: 8px;
   padding: 4px 8px;
   border: 1px dashed var(--app-line);
   border-radius: 4px;
@@ -194,6 +219,9 @@ textarea {
 
 .app-details {
   display: grid;
+
+  /* the column stays the panel's width, so a long address is cut instead of widening it */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 16px;
   border: 1px solid var(--app-line);
@@ -251,6 +279,22 @@ textarea {
   font-size: 12px;
 }
 
+.app-kind {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.app-guide {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
 .app-id code {
   font-family: ui-monospace, monospace;
   overflow-wrap: anywhere;
@@ -263,6 +307,10 @@ textarea {
   }
 
   a {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     color: var(--app-accent);
   }
 }
