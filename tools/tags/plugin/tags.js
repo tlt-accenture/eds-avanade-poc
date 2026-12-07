@@ -1,7 +1,7 @@
 // eslint-disable-next-line import/no-unresolved
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
-  parseTaxonomy, label, search, pageUrl, readTags, writeTags,
+  parseTaxonomy, label, search, pageUrl, pageName, readTags, writeTags,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, readPage, sheetState, publish,
@@ -237,7 +237,12 @@ function hasTagsRow(html) {
   daFetch = actions.daFetch;
   site = { org: context.org, repo: context.repo };
   url = pageUrl(context.path);
-  $('.tags-page').textContent = url;
+  // both lines are cut to fit the dialog, so the full text is on hover too
+  const showPage = (name) => {
+    Object.assign($('.tags-page-name'), { textContent: name, title: name });
+    Object.assign($('.tags-page-url'), { textContent: url, title: url });
+  };
+  showPage(pageName(url));
   try {
     const [taxonomyRows, rows, page, sheet] = await Promise.all([
       readSheet(daFetch, site, TAXONOMY),
@@ -250,6 +255,7 @@ function hasTagsRow(html) {
     saved.forEach((id) => selected.add(id));
     state = sheet;
     pageHasTagsRow = hasTagsRow(page);
+    showPage(pageName(url, page));
     if (taxonomy.namespaces.length === 1) trail = [taxonomy.namespaces[0]];
     if (!taxonomy.tags.length) say('There are no tags yet. Add some in the Tags app first.');
     else if (state === 'pending') say('Saved tag changes on this site aren\'t live yet. Click Publish tags to show them.');

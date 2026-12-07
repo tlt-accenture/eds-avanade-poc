@@ -1,7 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
-  index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor,
+  index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -153,5 +153,29 @@ describe('tags app', () => {
     expect(pagesFor(industry, used)).to.deep.equal(['/c']);
     expect(pagesFor(industry, used, true)).to.deep.equal(['/a', '/b', '/c']);
     expect(pagesFor(byId.get('avanade:service'), used, true)).to.deep.equal([]);
+  });
+});
+
+describe('page names', () => {
+  const page = (main) => `<body><header></header><main>${main}</main><footer></footer></body>`;
+  const meta = (title) => `<div><div class="metadata"><div><div><p>title</p></div><div><p>${title}</p></div></div></div></div>`;
+
+  it('calls the site root "Home page", whatever its heading', () => {
+    expect(pageName('/', page('<div><h1>Welcome</h1></div>'))).to.equal('Home page');
+    expect(pageLabel('/')).to.equal('Home page (/)');
+    expect(pageLabel('/about')).to.equal('/about');
+  });
+
+  it('uses the page\'s main heading, then its Metadata title', () => {
+    expect(pageName('/insights/case-a', page(`<div><h1> How a hospital cut wait times </h1></div>${meta('Case A | Avanade')}`)))
+      .to.equal('How a hospital cut wait times');
+    expect(pageName('/insights/case-a', page(`<div><h2>Sub</h2></div>${meta('Case A | Avanade')}`)))
+      .to.equal('Case A | Avanade');
+  });
+
+  it('falls back to the address in words', () => {
+    expect(pageName('/drafts/case-study_a')).to.equal('case study a');
+    expect(pageName('/en-us/')).to.equal('en us home page');
+    expect(pageName('/drafts/caf%C3%A9-menu', page('<div><p>No heading</p></div>'))).to.equal('café menu');
   });
 });
