@@ -15,7 +15,9 @@ from the site's code, uses no build step and no site styles, and loads only EW's
   renaming or moving a tag, so pages keep matching it.
 - **Where tags are saved:** a bulk metadata sheet, `/metadata-tags.json`, with one row per page
   (`URL`, `Tags`). Edge Delivery writes those tags into each page's head as `article:tag`, the same
-  as a `Tags` row in a page's Metadata table would, and the query index can collect them.
+  as a `Tags` row in a page's Metadata table would, and the query index can collect them. The head
+  shows the IDs, not the names (`avanade:industry/healthcare`), which suits features that match tags,
+  such as related content. Showing names to search engines instead is an open decision.
 - **Save** re-reads the sheet and changes only the open page's row, so other pages' tags survive.
 - **Publish tags** previews and publishes the sheet. It publishes every page's saved tag changes,
   not only this page's.
@@ -30,6 +32,9 @@ from the site's code, uses no build step and no site styles, and loads only EW's
    | title | path | experience |
    |---|---|---|
    | Tags | `https://main--{site}--{org}.aem.page/tools/tags/plugin/tags.html` | dialog |
+
+   Then open the editor in a fresh tab, or a private window. The editor keeps the library list in
+   memory while a tab is open, so clearing cached files or refreshing may not show the new entry.
 
 3. Create the taxonomy: `/taxonomy.json` (with Adobe's Tags app, or as a sheet by hand).
 4. Ask a site admin to add the tags sheet to the site's bulk metadata, keeping `/metadata.json`
