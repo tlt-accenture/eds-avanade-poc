@@ -78,3 +78,9 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
 - Version 2: recently used tags, required groups, suggested tags, and moving a page's row when the
   page moves. The new tag app: instant Find pages from the sheet, category search with child tags,
   and filling in IDs.
+
+## Since version 1 (owner, 2026-12-07)
+
+- The header names the page: "Home page" for `/` (a bare `/` read like a missing value), otherwise
+  its first Heading 1, its Metadata title, or its address in words, with the address below. Each
+  line is cut to one line with "…", and the full text is on hover.

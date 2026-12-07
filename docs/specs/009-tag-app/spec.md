@@ -58,3 +58,17 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
 
 - Point the site's Apps → Tags card (the `apps` row in the EW config) at
   `https://da.live/app/tlt-accenture/eds-avanade-poc/tools/tags/app/tags`, replacing Adobe's app.
+
+## Since version 1 (owner, 2026-12-07)
+
+- **Say what each level is.** "Namespace" stays (AEM users know it), with a heading and a one-line
+  description on every column ("Namespaces: Top-level groups of tags, like a site or a brand.",
+  "Tags in Avanade: What authors pick…", "Tags in Industry: Narrower tags inside Industry…"),
+  buttons that say what they add ("+ Add tag in Industry"), a Namespace / Tag label above the
+  selected item, help under Name and Description, and a "How tags are organized" guide when
+  nothing is selected (which also covers an empty new site). Column headings share one height.
+- **Page lists:** "Home page (/)" for the root; each address on one line with "…", full on hover.
+- **Fix:** one long address no longer widens the whole details panel (its column is held to the
+  panel's width).
+- Found by the install-guide test on `accenture-eds/tags-sandbox` and fixed in PR #41: the folder
+  failed the standard boilerplate's lint.

@@ -9,6 +9,10 @@ Tagging for Experience Workspace (EW), modeled on AEM:
 
 This folder is self-contained so it can be copied into any Edge Delivery repo: it imports nothing
 from the site's code, uses no build step and no site styles, and loads only EW's SDK from da.live.
+It passes both Author Kit's lint and the standard boilerplate's (Airbnb) lint.
+
+**Tested** by following the steps below on Author Kit (`tlt-accenture/eds-avanade-poc`) and on a
+fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandbox`).
 
 ## How it works
 
@@ -76,7 +80,11 @@ from the site's code, uses no build step and no site styles, and loads only EW's
    ```
 
    Until then, tags save and the plugin works, but they don't reach the published pages.
-5. Optional: add the site's pages to its query index (`helix-query.yaml`) with a `tags` property, for
+5. **Check it works:** open a page in the editor, open **Tags** from the library, tick a tag, then
+   **Save tags** and **Publish tags**. The site's `metadata-tags` sheet gets a row for the page, and
+   the published page's head carries the tag's ID, e.g.
+   `<meta property="article:tag" content="sandbox:topic/news">`.
+6. Optional: add the site's pages to its query index (`helix-query.yaml`) with a `tags` property, for
    features such as related content.
 
 To try a branch before merging, open the app at `https://da.live/app/{org}/{site}/tools/tags/app/tags?ref={branch}`.
