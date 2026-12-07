@@ -2,16 +2,18 @@
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, index, serializeTaxonomy, uniqueId, nameProblem, descendants, label, usage,
-  pagesFor, pageLabel,
+  pagesFor, pageLabel, pageUrl, pagePath, splitTags, writeTags, moveTags, recordPage, forgetPage,
+  PAGE_ID,
 } from '../shared/taxonomy.js';
 import {
-  readSheet, writeSheet, sheetState, publish,
+  readSheet, writeSheet, sheetState, publish, pageInfo, listPages, eachLimited,
 } from '../shared/api.js';
 
 // where the sheets live, and which site, overridable from the app's path
 const params = new URLSearchParams(window.location.search);
 const TAXONOMY = params.get('taxonomy') || '/taxonomy.json';
 const SHEET = params.get('sheet') || '/metadata-tags.json';
+const PAGES = params.get('pages') || '/tags-pages.json';
 
 const root = document.querySelector('.app');
 const $ = (selector) => root.querySelector(selector);
@@ -37,6 +39,9 @@ let problem = '';
 let conflict = false;
 let registry = [];
 let moveTargets = [];
+let tagRows = [];
+let check = null;
+let tagsPending = false;
 
 const say = (text) => { status.textContent = text; };
 const isNamespace = (node) => !node.namespace;
@@ -178,6 +183,46 @@ function renderDelete(node) {
   );
 }
 
+// tagged pages that moved or were deleted: a moved page keeps its EW ID, so it can be found again
+function renderCheck() {
+  const fixButton = (action, i, text, done) => (done
+    ? el('span', { class: 'app-done' }, done)
+    : el('button', { type: 'button', 'data-action': action, 'data-i': i }, text));
+  const result = check && !check.running && (check.moved.length || check.gone.length
+    ? el(
+      'ul',
+      { class: 'app-check-list' },
+      ...check.moved.map((m, i) => el(
+        'li',
+        {},
+        el('span', { class: 'app-check-page', title: `${m.from} → ${m.to}` }, `${pageLabel(m.from)} moved to ${pageLabel(m.to)}`),
+        fixButton('fix-move', i, 'Move tags', m.done && '✓ Moved'),
+      )),
+      ...check.gone.map((g, i) => el(
+        'li',
+        {},
+        el('span', { class: 'app-check-page', title: g.url }, `${pageLabel(g.url)} is gone`),
+        fixButton('fix-remove', i, 'Remove tags', g.done && '✓ Removed'),
+      )),
+    )
+    : el('p', {}, `All ${check.checked} tagged page${check.checked === 1 ? ' is' : 's are'} still where ${check.checked === 1 ? 'its' : 'their'} tags are.`));
+  return el(
+    'div',
+    { class: 'app-check' },
+    el('h3', {}, 'Moved or deleted pages'),
+    el('p', { class: 'app-hint' }, 'Checks every tagged page. A page that moved can take its tags along; a deleted page\'s tags can be removed.'),
+    el('button', { type: 'button', 'data-action': 'check', disabled: Boolean(check?.running) }, 'Check pages'),
+    check?.running ? el('p', { class: 'app-hint', role: 'status' }, check.text) : '',
+    result || '',
+    tagsPending ? el(
+      'p',
+      { class: 'app-publish-tags' },
+      'Tag changes saved. ',
+      el('button', { type: 'button', 'data-action': 'publish-tags' }, 'Publish tag changes'),
+      ' to show them on the site.',
+    ) : '',
+  );
+}
 // with nothing selected: how the levels fit together, with an example, and where to start
 function renderGuide() {
   const tagged = new Set([...used.values()].flatMap((pages) => [...pages])).size;
@@ -196,6 +241,7 @@ function renderGuide() {
     tax.namespaces.length
       ? el('p', {}, `${plural(tax.tags.length, 'tag')} in ${plural(tax.namespaces.length, 'namespace')}, on ${plural(tagged, 'tagged page')}. Pick one to edit it, see where it's used, move or delete it.`)
       : el('p', {}, 'No tags yet. Start with ', el('strong', {}, '+ Add namespace'), '.'),
+    tagged ? renderCheck() : '',
   );
 }
 
@@ -378,6 +424,91 @@ async function publishTaxonomy() {
   render();
 }
 
+async function runCheck() {
+  check = {
+    running: true, text: 'Checking tagged pages…', moved: [], gone: [], checked: 0,
+  };
+  render();
+  try {
+    tagRows = await readSheet(daFetch, site, SHEET);
+    const tagged = tagRows.filter((row) => splitTags(row.Tags).length);
+    const urls = [...new Set(tagged.map((row) => row.URL))];
+    const here = new Map();
+    const missing = [];
+    let done = 0;
+    await eachLimited(urls, 6, async (url) => {
+      const info = await pageInfo(daFetch, site, pagePath(url));
+      if (info.exists) here.set(url, info.id); else missing.push(url);
+      done += 1;
+      check.text = `Checked ${done} of ${urls.length} tagged pages…`;
+      render();
+    });
+
+    // note where every tagged page is now, so a later move can be followed
+    const known = await readSheet(daFetch, site, PAGES);
+    let pages = known;
+    here.forEach((id, url) => { pages = recordPage(pages, url, id); });
+
+    // a missing page whose ID was noted before may have moved: look for that ID across the site
+    const idAt = (url) => pages.find((row) => row.URL === url)?.[PAGE_ID];
+    const lost = new Map(missing.map((url) => [idAt(url), url]).filter(([id]) => id));
+    const moved = [];
+    if (lost.size) {
+      const all = await listPages(daFetch, site);
+      let looked = 0;
+      await eachLimited(all, 6, async (path) => {
+        const { id } = await pageInfo(daFetch, site, path);
+        if (lost.has(id)) moved.push({ from: lost.get(id), to: pageUrl(path), id });
+        looked += 1;
+        check.text = `Looking for moved pages: ${looked} of ${all.length}…`;
+        render();
+      });
+    }
+    const learned = JSON.stringify(pages) !== JSON.stringify(known);
+    if (learned) await writeSheet(daFetch, site, PAGES, pages);
+    const gone = missing.filter((url) => !moved.some((m) => m.from === url)).sort()
+      .map((url) => ({ url }));
+    moved.sort((a, b) => a.from.localeCompare(b.from));
+    check = {
+      running: false, moved, gone, checked: urls.length,
+    };
+  } catch (error) {
+    check = null;
+    say(error.message);
+  }
+  render();
+}
+
+// one fix at a time, each re-reading the sheets first, so others' changes survive
+async function fix(kind, i) {
+  const item = kind === 'move' ? check.moved[i] : check.gone[i];
+  try {
+    const rows = await readSheet(daFetch, site, SHEET);
+    tagRows = kind === 'move' ? moveTags(rows, item.from, item.to) : writeTags(rows, item.url, []);
+    await writeSheet(daFetch, site, SHEET, tagRows);
+    const pages = await readSheet(daFetch, site, PAGES);
+    await writeSheet(daFetch, site, PAGES, kind === 'move'
+      ? recordPage(forgetPage(pages, item.from), item.to, item.id) : forgetPage(pages, item.url));
+    used = usage(tagRows);
+    item.done = true;
+    tagsPending = true;
+  } catch (error) {
+    say(error.message);
+  }
+  render();
+}
+
+async function publishTagChanges() {
+  try {
+    await publish(daFetch, site, SHEET);
+    tagsPending = false;
+    say('Published the tag changes.');
+  } catch (error) {
+    say(error.message);
+  }
+  render();
+}
+
 root.addEventListener('click', (e) => {
   const item = e.target.closest('[data-node]');
   if (item) {
@@ -395,6 +526,11 @@ root.addEventListener('click', (e) => {
   if (action === 'confirm-delete') remove();
   if (action === 'save') save();
   if (action === 'publish') publishTaxonomy();
+  if (action === 'check') runCheck();
+  if (action === 'fix-move' || action === 'fix-remove') {
+    fix(action === 'fix-move' ? 'move' : 'gone', Number(e.target.closest('[data-action]').dataset.i));
+  }
+  if (action === 'publish-tags') publishTagChanges();
 });
 
 root.addEventListener('change', (e) => {
@@ -456,6 +592,7 @@ window.addEventListener('beforeunload', (e) => {
     ]);
     snapshot = JSON.stringify(rows);
     tax = parseTaxonomy(rows);
+    tagRows = sheet;
     used = usage(sheet);
     state = sheetStatus;
     missingIds = rows.filter((row) => String(row.Tag ?? '').trim() && !String(row.ID ?? '').trim()).length;

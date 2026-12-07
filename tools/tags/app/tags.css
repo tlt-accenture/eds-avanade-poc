@@ -356,3 +356,50 @@ textarea {
     background: var(--app-danger);
   }
 }
+
+.app-check {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-line);
+
+  h3 {
+    margin: 0;
+  }
+}
+
+.app-check-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.app-check-page {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-done {
+  flex: none;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+.app-publish-tags {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--app-warn);
+}
