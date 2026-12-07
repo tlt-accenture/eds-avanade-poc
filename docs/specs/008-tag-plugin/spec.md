@@ -1,7 +1,7 @@
 # Tag plugin
 
 Date: 2026-12-07
-Status: version 1 built on branch `tag-plugin`, waiting for testing in EW
+Status: version 1 built and tested in EW (2026-12-07)
 
 Step 2 of the tagging feature. Step 1 installed Adobe's Tags app and plugin (adobe-rnd/aem-apps) on
 this site; testing them showed the gaps this plugin closes. A new tag app comes after it.
@@ -65,4 +65,16 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   and writing the sheet.
 - In a browser against a stand-in SDK: the columns, keyboard, search, chips, save (only this page's
   row, other rows kept), publish, and both warnings.
-- Still to do: the real editor, after a library row points at the branch.
+- In EW (owner, 2026-12-07), from a "Tags (beta)" library row pointing at the branch, on
+  `/testpage`: the page path, the page `Tags` row warning, columns, search and chips, Save (created
+  `/metadata-tags` with one row of IDs), reopening with the tags ticked, and Publish tags greyed out
+  once live. After the sheet was added to the site's bulk metadata, the page's preview and live head
+  both carry `article:tag` for each tag, without republishing the page.
+- Learned: the editor keeps the library list in memory per tab, so a new entry needs a fresh tab.
+
+## Open
+
+- Whether the page head should carry tag names instead of IDs, for search engines.
+- Version 2: recently used tags, required groups, suggested tags, and moving a page's row when the
+  page moves. The new tag app: instant Find pages from the sheet, category search with child tags,
+  and filling in IDs.
