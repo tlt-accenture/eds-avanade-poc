@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Tags</title>
+    <link rel="icon" href="data:,"/>
+    <link rel="stylesheet" href="./tags.css"/>
+    <script src="https://da.live/nx/utils/sdk.js" type="module"></script>
+    <script src="./tags.js" type="module"></script>
+  </head>
+  <body>
+    <main class="tags" aria-busy="true">
+      <header class="tags-header">
+        <h1>Tags</h1>
+        <p class="tags-page"></p>
+      </header>
+      <div class="tags-search" role="search">
+        <label for="tag-search">Search tags</label>
+        <input id="tag-search" type="search" autocomplete="off" spellcheck="false" placeholder="e.g. healthcare"/>
+      </div>
+      <section class="tags-selected" aria-labelledby="selected-label">
+        <h2 id="selected-label">Selected <span class="tags-count"></span></h2>
+        <ul class="tags-chips"></ul>
+        <p class="tags-none">No tags yet. Tick tags below to add them.</p>
+      </section>
+      <div class="tags-browser" aria-label="Browse tags"></div>
+      <ul class="tags-results" aria-label="Search results" hidden></ul>
+      <p class="tags-warning" role="alert" hidden></p>
+      <footer class="tags-actions">
+        <button type="button" data-action="save" disabled>Save tags</button>
+        <button type="button" data-action="publish" disabled>Publish tags</button>
+        <p class="tags-status" role="status"></p>
+      </footer>
+    </main>
+  </body>
+</html>
