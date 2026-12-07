@@ -52,15 +52,15 @@ from the site's code, uses no build step and no site styles, and loads only EW's
 
    - an **apps** row for the app, which then shows as a card under Apps:
 
-     | title | description | path |
-     |---|---|---|
-     | Tags | Manage the tag taxonomy and see tagged pages | `https://da.live/app/{org}/{site}/tools/tags/app/tags` |
+     | title | description | image | path |
+     |---|---|---|---|
+     | Tags | Manage the tag taxonomy and see tagged pages | `https://main--{site}--{org}.aem.page/tools/tags/icon.svg` | `https://da.live/app/{org}/{site}/tools/tags/app/tags` |
 
    - a **library** row for the plugin:
 
-     | title | path | experience |
-     |---|---|---|
-     | Tags | `https://main--{site}--{org}.aem.page/tools/tags/plugin/tags.html` | dialog |
+     | title | path | icon | experience |
+     |---|---|---|---|
+     | Tags | `https://main--{site}--{org}.aem.page/tools/tags/plugin/tags.html` | `https://main--{site}--{org}.aem.page/tools/tags/icon.svg` | dialog |
 
    Then open EW in a fresh tab, or a private window. The editor keeps the library list in memory
    while a tab is open, so clearing cached files or refreshing may not show the new entry.
