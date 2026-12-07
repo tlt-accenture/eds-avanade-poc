@@ -1,12 +1,43 @@
 // The taxonomy sheet keeps Adobe's Tags app columns (Namespace / Category / Tag / Description),
-// so both tools can edit it, plus an optional ID column. A tag's ID is what pages store: it
-// stays put when the tag's name changes. Rows without an ID get one built from the names.
+// so both tools can edit it, plus an ID column. A tag's ID is what pages store: it stays put when
+// the tag's name changes or it moves. Rows without an ID get one built from the names, and the
+// app writes it into the sheet on save, so it stays put from then on.
+
+export const COLUMNS = ['Namespace', 'Category', 'Tag', 'Description', 'ID'];
 
 export const slug = (text) => text.toLowerCase().replace(/&/g, ' ')
   .replace(/[^a-z0-9]+/g, '-')
   .replace(/^-|-$/g, '');
 
 const cell = (row, key) => String(row[key] ?? '').trim();
+
+// cells in columns a site added; they travel with their tag
+const extras = (row) => Object.fromEntries(Object.entries(row)
+  .filter(([key]) => !COLUMNS.includes(key)));
+
+export const builtId = (namespace, path) => `${slug(namespace.name)}:${path.map(slug).join('/')}`;
+
+// paths, the flat list and the ID lookup, refreshed after any edit; IDs already set never change.
+// A tag added in the app (`fresh`) gets its ID when it's first saved, from its final name.
+export function index(namespaces) {
+  const tags = [];
+  const byId = new Map();
+  const duplicates = [];
+  const walk = (node, parent, namespace, trail) => {
+    Object.assign(node, { parent, namespace, path: [...trail, node.name] });
+    if (!node.fresh) {
+      node.id ||= builtId(namespace, node.path);
+      if (byId.has(node.id)) duplicates.push(node);
+      else byId.set(node.id, node);
+    }
+    tags.push(node);
+    node.children.forEach((child) => walk(child, node, namespace, node.path));
+  };
+  namespaces.forEach((ns) => ns.children.forEach((child) => walk(child, ns, ns, [])));
+  return {
+    namespaces, tags, byId, duplicates,
+  };
+}
 
 export function parseTaxonomy(rows) {
   const namespaces = [];
@@ -16,7 +47,7 @@ export function parseTaxonomy(rows) {
     let node = parent.children.find((child) => child.name === name);
     if (!node) {
       node = {
-        name, description: '', children: [], parent, namespace: ns,
+        name, description: '', children: [], extra: {},
       };
       parent.children.push(node);
     }
@@ -28,11 +59,14 @@ export function parseTaxonomy(rows) {
     if (nsName) {
       ns = namespaces.find((n) => n.name === nsName);
       if (!ns) {
-        ns = { name: nsName, description: '', children: [] };
+        ns = {
+          name: nsName, description: '', children: [], extra: {},
+        };
         namespaces.push(ns);
       }
       if (!cell(row, 'Tag') && !cell(row, 'Category')) {
         ns.description = cell(row, 'Description') || ns.description;
+        ns.extra = { ...ns.extra, ...extras(row) };
         return;
       }
     }
@@ -41,21 +75,54 @@ export function parseTaxonomy(rows) {
     if (!names.length) return;
     const node = names.reduce(childOf, ns);
     node.description = cell(row, 'Description') || node.description;
+    node.extra = { ...node.extra, ...extras(row) };
     if (cell(row, 'ID')) node.id = cell(row, 'ID');
   });
 
-  const tags = [];
-  const walk = (node, trail) => {
-    const path = [...trail, node.name];
-    node.path = path;
-    node.id ||= `${slug(node.namespace.name)}:${path.map(slug).join('/')}`;
-    tags.push(node);
-    node.children.forEach((child) => walk(child, path));
-  };
-  namespaces.forEach((n) => n.children.forEach((child) => walk(child, [])));
-
-  return { namespaces, tags, byId: new Map(tags.map((tag) => [tag.id, tag])) };
+  return index(namespaces);
 }
+
+// back to sheet rows: a namespace row, then one row per tag with its parents' path in Category
+// (the shape Adobe's app writes), every ID filled in, and the site's extra columns kept
+export function serializeTaxonomy(namespaces) {
+  const rows = [];
+  const add = (cells, extra) => rows.push({ ...cells, ...extra });
+  const walk = (node, trail) => {
+    add({
+      Namespace: '', Category: trail.join('/'), Tag: node.name, Description: node.description, ID: node.id,
+    }, node.extra);
+    node.children.forEach((child) => walk(child, [...trail, node.name]));
+  };
+  namespaces.forEach((ns) => {
+    add({
+      Namespace: ns.name, Category: '', Tag: '', Description: ns.description, ID: '',
+    }, ns.extra);
+    ns.children.forEach((child) => walk(child, []));
+  });
+  const columns = [...new Set([...COLUMNS, ...rows.flatMap((row) => Object.keys(row))])];
+  return rows.map((row) => Object.fromEntries(columns.map((c) => [c, row[c] ?? ''])));
+}
+
+// an ID for a new tag that no tag has, even one renamed away from that name
+export function uniqueId(namespace, path, taken) {
+  const base = builtId(namespace, path);
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  return id;
+}
+
+// why a name can't be used here, or '' when it can
+export function nameProblem(name, siblings, self) {
+  const trimmed = name.trim();
+  if (!trimmed) return 'Give it a name.';
+  if (/[:/,]/.test(trimmed)) return 'Names can\'t contain : / or , (they separate parts of a tag).';
+  const taken = siblings.some((s) => s !== self && s.name.toLowerCase() === trimmed.toLowerCase());
+  if (taken) return `There's already a "${trimmed}" here.`;
+  return '';
+}
+
+export const descendants = (node) => node.children
+  .flatMap((child) => [child, ...descendants(child)]);
 
 export const label = (tag) => tag.path.join(' › ');
 
@@ -87,4 +154,20 @@ export function writeTags(rows, url, ids) {
   const keepsOther = Object.entries(rows[at]).some(([key, v]) => !['URL', 'Tags'].includes(key) && String(v).trim());
   if (!ids.length && !keepsOther) return rows.filter((_, i) => i !== at);
   return rows.map((row, i) => (i === at ? { ...row, Tags: value } : row));
+}
+
+// which pages carry each tag ID
+export function usage(rows) {
+  const pages = new Map();
+  rows.forEach((row) => splitTags(row.Tags).forEach((id) => {
+    if (!pages.has(id)) pages.set(id, new Set());
+    pages.get(id).add(row.URL);
+  }));
+  return pages;
+}
+
+// pages tagged with a tag, or with it or any tag under it
+export function pagesFor(tag, used, withChildren = false) {
+  const ids = [tag, ...(withChildren ? descendants(tag) : [])].map((t) => t.id);
+  return [...new Set(ids.flatMap((id) => [...(used.get(id) || [])]))].sort();
 }

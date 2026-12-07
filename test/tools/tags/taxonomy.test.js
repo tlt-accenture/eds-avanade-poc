@@ -1,6 +1,7 @@
 import { expect } from '@esm-bundle/chai';
 import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
+  index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -86,5 +87,71 @@ describe('tags sheet', () => {
     const withTemplate = [{ URL: '/about', Tags: 'x', Template: 'article' }];
     expect(writeTags(withTemplate, '/about', [])).to.deep.equal([{ URL: '/about', Tags: '', Template: 'article' }]);
     expect(writeTags(SHEET, '/nope', [])).to.equal(SHEET);
+  });
+});
+
+describe('tags app', () => {
+  it('writes the sheet back in Adobe\'s shape, with every ID filled in', () => {
+    const rows = serializeTaxonomy(parseTaxonomy(ROWS).namespaces);
+    expect(rows[0]).to.deep.equal({
+      Namespace: 'Avanade', Category: '', Tag: '', Description: 'main site', ID: '',
+    });
+    expect(rows.slice(1).map((r) => `${r.Category}|${r.Tag}|${r.ID}`)).to.deep.equal([
+      '|Industry|avanade:industry', 'Industry|Healthcare|avanade:industry/healthcare',
+      'Industry|Retail|avanade:industry/retail', '|Service|avanade:service',
+      'Service|Data & AI|avanade:service/data-ai',
+    ]);
+    expect(serializeTaxonomy(parseTaxonomy(rows).namespaces)).to.deep.equal(rows);
+  });
+
+  it('keeps a site\'s extra columns with their tag', () => {
+    const rows = ROWS.map((row) => (row.Tag === 'Retail' ? { ...row, url: '/industries/retail' } : row));
+    const out = serializeTaxonomy(parseTaxonomy(rows).namespaces);
+    expect(out.find((r) => r.Tag === 'Retail').url).to.equal('/industries/retail');
+    expect(out.find((r) => r.Tag === 'Healthcare').url).to.equal('');
+  });
+
+  it('keeps IDs through a rename and a move', () => {
+    const taxonomy = parseTaxonomy(ROWS);
+    const retail = taxonomy.byId.get('avanade:industry/retail');
+    retail.name = 'Retail & Consumer';
+    const service = taxonomy.byId.get('avanade:service');
+    retail.parent.children.splice(retail.parent.children.indexOf(retail), 1);
+    service.children.push(retail);
+    const after = index(taxonomy.namespaces);
+    expect(label(after.byId.get('avanade:industry/retail'))).to.equal('Service › Retail & Consumer');
+  });
+
+  it('gives a new tag an ID nobody has, even a renamed tag\'s old one', () => {
+    const { namespaces, byId } = parseTaxonomy(ROWS);
+    expect(uniqueId(namespaces[0], ['Industry', 'Retail'], byId)).to.equal('avanade:industry/retail-2');
+    expect(uniqueId(namespaces[0], ['Industry', 'Energy'], byId)).to.equal('avanade:industry/energy');
+  });
+
+  it('flags two tags with the same ID', () => {
+    const rows = [...ROWS, { Category: 'Service', Tag: 'Copy', ID: 'avanade:industry/retail' }];
+    expect(parseTaxonomy(rows).duplicates.map((t) => t.name)).to.deep.equal(['Copy']);
+  });
+
+  it('checks names', () => {
+    const siblings = [{ name: 'Healthcare' }, { name: 'Retail' }];
+    expect(nameProblem('  ', siblings)).to.equal('Give it a name.');
+    expect(nameProblem('AI/ML', siblings)).to.match(/can't contain/);
+    expect(nameProblem('retail', siblings)).to.match(/already/);
+    expect(nameProblem('Retail', siblings, siblings[1])).to.equal('');
+    expect(nameProblem('Energy', siblings)).to.equal('');
+  });
+
+  it('finds pages by tag, with or without the tags under it', () => {
+    const { byId } = parseTaxonomy(ROWS);
+    const used = usage([
+      { URL: '/b', Tags: 'avanade:industry/healthcare' },
+      { URL: '/a', Tags: 'avanade:industry/retail, avanade:industry/healthcare' },
+      { URL: '/c', Tags: 'avanade:industry' },
+    ]);
+    const industry = byId.get('avanade:industry');
+    expect(pagesFor(industry, used)).to.deep.equal(['/c']);
+    expect(pagesFor(industry, used, true)).to.deep.equal(['/a', '/b', '/c']);
+    expect(pagesFor(byId.get('avanade:service'), used, true)).to.deep.equal([]);
   });
 });

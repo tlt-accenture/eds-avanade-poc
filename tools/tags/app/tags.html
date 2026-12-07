@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>Tags</title>
+    <link rel="icon" href="data:,"/>
+    <link rel="stylesheet" href="./tags.css"/>
+    <script src="https://da.live/nx/utils/sdk.js" type="module"></script>
+    <script src="./tags.js" type="module"></script>
+  </head>
+  <body>
+    <main class="app" aria-busy="true">
+      <header class="app-header">
+        <div>
+          <h1>Tags</h1>
+          <p class="app-site"></p>
+        </div>
+        <div class="app-actions">
+          <button type="button" data-action="save" disabled>Save</button>
+          <button type="button" data-action="publish" disabled>Publish</button>
+        </div>
+        <p class="app-status" role="status"></p>
+      </header>
+      <p class="app-warning" role="alert" hidden></p>
+      <div class="app-body">
+        <div class="app-browser" aria-label="Taxonomy"></div>
+        <section class="app-details" aria-label="Selected tag"></section>
+      </div>
+    </main>
+  </body>
+</html>

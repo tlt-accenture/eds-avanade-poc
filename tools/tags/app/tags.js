@@ -1,0 +1,432 @@
+import DA_SDK from 'https://da.live/nx/utils/sdk.js';
+import {
+  parseTaxonomy, index, serializeTaxonomy, uniqueId, nameProblem, descendants, label, usage,
+  pagesFor,
+} from '../shared/taxonomy.js';
+import {
+  readSheet, writeSheet, sheetState, publish,
+} from '../shared/api.js';
+
+// where the sheets live, and which site, overridable from the app's path
+const params = new URLSearchParams(window.location.search);
+const TAXONOMY = params.get('taxonomy') || '/taxonomy.json';
+const SHEET = params.get('sheet') || '/metadata-tags.json';
+
+const root = document.querySelector('.app');
+const $ = (selector) => root.querySelector(selector);
+const browser = $('.app-browser');
+const details = $('.app-details');
+const status = $('.app-status');
+const warning = $('.app-warning');
+const saveBtn = $('[data-action="save"]');
+const publishBtn = $('[data-action="publish"]');
+
+let site;
+let daFetch;
+let tax = index([]);
+let used = new Map();
+let snapshot = '';
+let dirty = false;
+let missingIds = 0;
+let state = 'none';
+let selected = null;
+let confirming = false;
+let withChildren = false;
+let problem = '';
+let conflict = false;
+let registry = [];
+let moveTargets = [];
+
+const say = (text) => { status.textContent = text; };
+const isNamespace = (node) => !node.namespace;
+const pageCount = (node) => used.get(node.id)?.size || 0;
+const siblingsOf = (node) => (node.parent ? node.parent.children : tax.namespaces);
+const nameOf = (node) => (isNamespace(node) ? node.name : label(node));
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.entries(attrs).forEach(([key, value]) => {
+    if (value !== false && value !== undefined) node.setAttribute(key, value === true ? '' : value);
+  });
+  node.append(...children.filter((c) => c !== '' && c !== undefined && c !== false));
+  return node;
+}
+
+function trailOf(node) {
+  const trail = [];
+  for (let n = node; n; n = n.parent) trail.unshift(n);
+  return trail;
+}
+
+// pages using a namespace or tag; a namespace counts every tag in it
+function pagesOf(node, children = withChildren) {
+  if (!isNamespace(node)) return pagesFor(node, used, children);
+  return [...new Set(descendants(node).flatMap((tag) => pagesFor(tag, used)))].sort();
+}
+
+function editUrl(url) {
+  const path = url.endsWith('/') ? `${url}index` : url;
+  return `https://da.live/edit#/${site.org}/${site.repo}${path}`;
+}
+
+function renderBrowser() {
+  registry = [];
+  const trail = selected ? trailOf(selected) : [];
+  const columns = [null, ...trail];
+  browser.replaceChildren(...columns.map((owner, depth) => {
+    const nodes = owner ? owner.children : tax.namespaces;
+    const list = el('ul', { class: 'app-column', 'aria-label': owner ? owner.name : 'Namespaces' });
+    nodes.forEach((node) => {
+      registry.push(node);
+      const count = isNamespace(node) ? 0 : pageCount(node);
+      list.append(el('li', {}, el(
+        'button',
+        {
+          type: 'button',
+          class: 'app-item',
+          'data-node': registry.length - 1,
+          'aria-current': node === selected ? 'true' : undefined,
+          'aria-expanded': trail.includes(node) && node !== selected ? 'true' : undefined,
+          title: node.description || undefined,
+        },
+        el('span', { class: 'app-name' }, node.name),
+        node.fresh ? el('span', { class: 'app-new' }, 'new') : '',
+        count ? el('span', { class: 'app-count', 'aria-label': `${count} page${count > 1 ? 's' : ''}` }, String(count)) : '',
+        node.children.length ? el('span', { class: 'app-more', 'aria-hidden': 'true' }, '›') : '',
+      )));
+    });
+    const addBtn = el(
+      'button',
+      {
+        type: 'button', class: 'app-add', 'data-action': 'add', 'data-depth': depth,
+      },
+      owner ? `+ Add to ${owner.name}` : '+ Add namespace',
+    );
+    return el('div', { class: 'app-column-wrap' }, list, addBtn);
+  }));
+}
+
+function renderPages(node) {
+  const pages = pagesOf(node);
+  const toggle = !isNamespace(node) && node.children.length > 0 && el(
+    'label',
+    { class: 'app-toggle' },
+    el('input', { type: 'checkbox', 'data-action': 'children', checked: withChildren }),
+    ` Include tags under ${node.name}`,
+  );
+  const heading = pages.length ? `Used on ${pages.length} page${pages.length > 1 ? 's' : ''}` : 'Not used on any page';
+  return el(
+    'div',
+    { class: 'app-pages' },
+    el('h3', {}, heading),
+    toggle,
+    pages.length ? el('ul', {}, ...pages.map((url) => el('li', {}, el('a', { href: editUrl(url), target: '_blank', rel: 'noopener' }, url)))) : '',
+  );
+}
+
+function renderMove(node) {
+  const blocked = new Set([node, ...descendants(node)]);
+  moveTargets = [...tax.namespaces, ...tax.tags].filter((target) => !blocked.has(target));
+  const picker = el('select', { id: 'move-to' }, ...moveTargets.map((target, i) => el(
+    'option',
+    { value: i, selected: target === node.parent },
+    isNamespace(target) ? target.name : `${target.namespace.name} › ${label(target)}`,
+  )));
+  return el(
+    'div',
+    { class: 'app-move' },
+    el('label', { for: 'move-to' }, 'Move under'),
+    picker,
+    el('button', { type: 'button', 'data-action': 'move' }, 'Move'),
+  );
+}
+
+function renderDelete(node) {
+  if (!confirming) return el('button', { type: 'button', class: 'app-danger', 'data-action': 'delete' }, `Delete ${node.name}`);
+  const inside = descendants(node).length;
+  const pages = pagesOf(node, true).length;
+  const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  const text = [
+    `Delete ${node.name}?`,
+    inside && `This also deletes the ${plural(inside, 'tag')} inside it.`,
+    pages && `It's on ${plural(pages, 'page')}: the tag stays on ${pages > 1 ? 'those pages' : 'that page'}, and the Tags plugin flags it as no longer in the taxonomy.`,
+  ].filter(Boolean).join(' ');
+  return el(
+    'div',
+    { class: 'app-confirm', role: 'alert' },
+    el('p', {}, text),
+    el('button', { type: 'button', class: 'app-danger', 'data-action': 'confirm-delete' }, 'Delete'),
+    el('button', { type: 'button', 'data-action': 'cancel-delete' }, 'Cancel'),
+  );
+}
+
+function renderDetails() {
+  if (!selected) {
+    const tagged = new Set([...used.values()].flatMap((pages) => [...pages])).size;
+    details.replaceChildren(
+      el('h2', {}, 'Taxonomy'),
+      el('p', {}, `${tax.tags.length} tags in ${tax.namespaces.length} namespace${tax.namespaces.length === 1 ? '' : 's'}, on ${tagged} tagged page${tagged === 1 ? '' : 's'}.`),
+      el('p', { class: 'app-hint' }, 'Pick a namespace or tag to edit it, see where it\'s used, move or delete it.'),
+    );
+    return;
+  }
+  const node = selected;
+  const tag = !isNamespace(node);
+  details.replaceChildren(
+    el('h2', {}, nameOf(node)),
+    el('label', { for: 'name' }, 'Name'),
+    el('input', {
+      id: 'name', type: 'text', value: node.name, autocomplete: 'off', 'aria-invalid': problem ? 'true' : undefined, 'aria-describedby': 'name-problem',
+    }),
+    el('p', { id: 'name-problem', class: 'app-problem' }, problem),
+    el('label', { for: 'description' }, 'Description'),
+    el('textarea', { id: 'description', rows: 2 }, node.description),
+    tag ? el(
+      'div',
+      { class: 'app-id' },
+      el('h3', {}, 'ID'),
+      el('code', {}, node.fresh ? 'Set when you save' : node.id),
+      el('p', { class: 'app-hint' }, 'Pages store this. It stays the same when you rename or move the tag.'),
+    ) : '',
+    renderPages(node),
+    tag ? renderMove(node) : '',
+    renderDelete(node),
+  );
+}
+
+function buttons() {
+  saveBtn.disabled = !daFetch || conflict || Boolean(problem) || !(dirty || missingIds);
+  publishBtn.disabled = !daFetch || dirty || state !== 'pending';
+}
+
+function render() {
+  const active = document.activeElement;
+  const focusNode = active?.dataset?.node !== undefined
+    ? registry[Number(active.dataset.node)] : null;
+  const focusId = active?.id;
+
+  renderBrowser();
+  renderDetails();
+
+  if (focusNode && !root.contains(active)) {
+    const at = registry.indexOf(focusNode);
+    browser.querySelector(`[data-node="${at}"]`)?.focus();
+  } else if (focusId && !root.contains(active)) {
+    root.querySelector(`#${CSS.escape(focusId)}`)?.focus();
+  }
+
+  const warnings = [
+    conflict && 'Someone changed the taxonomy since you opened it, maybe in Adobe\'s Tags app. Reload this app to get their changes, then make yours again: saving now would overwrite theirs.',
+    tax.duplicates.length && `Two tags share an ID (${tax.duplicates.map((t) => t.id).join(', ')}). Fix one of them in the sheet, so pages point at the right tag.`,
+  ].filter(Boolean);
+  warning.textContent = warnings.join(' ');
+  warning.hidden = !warnings.length;
+  buttons();
+}
+
+function changed() {
+  dirty = true;
+  tax = index(tax.namespaces);
+  render();
+}
+
+function select(node) {
+  selected = node;
+  confirming = false;
+  problem = '';
+  render();
+}
+
+function add(depth) {
+  const owner = depth ? trailOf(selected)[depth - 1] : null;
+  const list = owner ? owner.children : tax.namespaces;
+  const base = owner ? 'New tag' : 'New namespace';
+  const names = new Set(list.map((s) => s.name.toLowerCase()));
+  let name = base;
+  for (let n = 2; names.has(name.toLowerCase()); n += 1) name = `${base} ${n}`;
+  const node = {
+    name, description: '', children: [], extra: {}, fresh: true,
+  };
+  list.push(node);
+  selected = node;
+  confirming = false;
+  problem = '';
+  changed();
+  const input = $('#name');
+  input.focus();
+  input.select();
+}
+
+// the name applies as it's typed, when it's valid; only the columns and heading redraw, so
+// typing keeps its place and a click on another tag isn't lost to a redraw
+function rename(input) {
+  problem = nameProblem(input.value, siblingsOf(selected), selected);
+  $('#name-problem').textContent = problem;
+  if (problem) input.setAttribute('aria-invalid', 'true');
+  else input.removeAttribute('aria-invalid');
+  if (!problem && input.value.trim() !== selected.name) {
+    selected.name = input.value.trim();
+    dirty = true;
+    tax = index(tax.namespaces);
+    renderBrowser();
+    details.querySelector('h2').textContent = nameOf(selected);
+  }
+  buttons();
+}
+
+function move() {
+  const target = moveTargets[Number($('#move-to').value)];
+  if (!target || target === selected.parent) return;
+  const clash = nameProblem(selected.name, target.children);
+  if (clash) {
+    say(`Can't move it there: ${clash}`);
+    return;
+  }
+  siblingsOf(selected).splice(siblingsOf(selected).indexOf(selected), 1);
+  target.children.push(selected);
+  changed();
+  say(`Moved to ${nameOf(target)}. Its ID stays the same, so pages still match it.`);
+}
+
+function remove() {
+  const node = selected;
+  siblingsOf(node).splice(siblingsOf(node).indexOf(node), 1);
+  selected = node.parent || null;
+  confirming = false;
+  changed();
+  say(`Deleted ${node.name}. Save to keep the change.`);
+}
+
+async function save() {
+  saveBtn.disabled = true;
+  say('Saving…');
+  try {
+    // stop if the sheet changed under us, so someone else's edits aren't overwritten
+    if (JSON.stringify(await readSheet(daFetch, site, TAXONOMY)) !== snapshot) {
+      conflict = true;
+      say('');
+      render();
+      return;
+    }
+    // new tags get their ID now, never one a tag or a page already uses
+    const taken = new Set([...tax.byId.keys(), ...used.keys()]);
+    tax.namespaces.flatMap(descendants).filter((node) => node.fresh).forEach((node) => {
+      node.id = uniqueId(node.namespace, node.path, taken);
+      taken.add(node.id);
+      delete node.fresh;
+    });
+    await writeSheet(daFetch, site, TAXONOMY, serializeTaxonomy(tax.namespaces));
+    snapshot = JSON.stringify(await readSheet(daFetch, site, TAXONOMY));
+    dirty = false;
+    missingIds = 0;
+    state = 'pending';
+    tax = index(tax.namespaces);
+    say('Saved. The Tags plugin sees the changes now; Publish makes them live on the site.');
+  } catch (error) {
+    say(error.message);
+  }
+  render();
+}
+
+async function publishTaxonomy() {
+  publishBtn.disabled = true;
+  say('Publishing…');
+  try {
+    await publish(daFetch, site, TAXONOMY);
+    state = 'live';
+    say('Published.');
+  } catch (error) {
+    say(error.message);
+  }
+  render();
+}
+
+root.addEventListener('click', (e) => {
+  const item = e.target.closest('[data-node]');
+  if (item) {
+    select(registry[Number(item.dataset.node)]);
+    return;
+  }
+  const action = e.target.closest('[data-action]')?.dataset.action;
+  if (action === 'add') add(Number(e.target.closest('[data-action]').dataset.depth));
+  if (action === 'move') move();
+  if (action === 'delete' || action === 'cancel-delete') {
+    confirming = action === 'delete';
+    render();
+    $(confirming ? '[data-action="confirm-delete"]' : '[data-action="delete"]')?.focus();
+  }
+  if (action === 'confirm-delete') remove();
+  if (action === 'save') save();
+  if (action === 'publish') publishTaxonomy();
+});
+
+root.addEventListener('change', (e) => {
+  if (e.target.dataset.action !== 'children') return;
+  withChildren = e.target.checked;
+  render();
+});
+
+root.addEventListener('input', (e) => {
+  if (e.target.id === 'name') rename(e.target);
+  if (e.target.id !== 'description') return;
+  selected.description = e.target.value;
+  dirty = true;
+  buttons();
+});
+
+root.addEventListener('keydown', (e) => {
+  if (!e.target.matches('[data-node]')) return;
+  const node = registry[Number(e.target.dataset.node)];
+  const column = [...e.target.closest('.app-column').querySelectorAll('[data-node]')];
+  const at = column.indexOf(e.target);
+  let next;
+  if (e.key === 'ArrowDown') next = column[at + 1] && registry[Number(column[at + 1].dataset.node)];
+  else if (e.key === 'ArrowUp') next = column[at - 1] && registry[Number(column[at - 1].dataset.node)];
+  else if (e.key === 'ArrowRight') [next] = node.children;
+  else if (e.key === 'ArrowLeft') next = node.parent;
+  else return;
+  e.preventDefault();
+  if (!next) return;
+  select(next);
+  browser.querySelector(`[data-node="${registry.indexOf(next)}"]`)?.focus();
+});
+
+window.addEventListener('beforeunload', (e) => {
+  if (dirty) e.preventDefault();
+});
+
+(async function init() {
+  const sdk = await Promise.race([DA_SDK, new Promise((resolve) => { setTimeout(resolve, 3000); })])
+    .catch(() => undefined);
+  const org = params.get('org') || sdk?.context?.org;
+  const repo = params.get('site') || sdk?.context?.repo;
+  if (!sdk || !org || !repo) {
+    say('Open Tags from Apps in Experience Workspace.');
+    root.removeAttribute('aria-busy');
+    return;
+  }
+  const { actions, token } = sdk;
+  daFetch = actions?.daFetch || ((url, opts = {}) => fetch(url, {
+    ...opts, headers: { ...opts.headers, Authorization: `Bearer ${token}` },
+  }));
+  site = { org, repo };
+  $('.app-site').textContent = `${org} / ${repo}`;
+  try {
+    const [rows, sheet, sheetStatus] = await Promise.all([
+      readSheet(daFetch, site, TAXONOMY),
+      readSheet(daFetch, site, SHEET),
+      sheetState(daFetch, site, TAXONOMY),
+    ]);
+    snapshot = JSON.stringify(rows);
+    tax = parseTaxonomy(rows);
+    used = usage(sheet);
+    state = sheetStatus;
+    missingIds = rows.filter((row) => String(row.Tag ?? '').trim() && !String(row.ID ?? '').trim()).length;
+    if (missingIds) say(`${missingIds} tag${missingIds > 1 ? 's don\'t' : ' doesn\'t'} have a fixed ID in the sheet yet. Save to write the IDs in, so renaming or moving tags never breaks pages.`);
+    else if (state === 'pending') say('Saved changes to the taxonomy aren\'t live yet. Publish makes them live.');
+  } catch (error) {
+    say(error.message);
+  }
+  render();
+  root.removeAttribute('aria-busy');
+}());
