@@ -1,7 +1,7 @@
 # Tag app
 
 Date: 2026-12-07
-Status: version 1 built on branch `tag-app`, waiting for testing in EW
+Status: version 1 built and tested in EW (2026-12-07)
 
 Step 2 of the tagging feature, after the Tags plugin (`docs/specs/008-tag-plugin`). It replaces
 Adobe's Tags app (adobe-rnd/aem-apps) for this site, and covers the plan's items that needed an app.
@@ -48,4 +48,13 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   the ID, a blocked duplicate name, a new tag's ID set at save, Save writing every ID, move keeping
   the ID, the delete confirmation, the unsaved-changes prompt, and Save refusing after someone
   else's change.
-- Still to do: EW itself, from `https://da.live/app/tlt-accenture/eds-avanade-poc/tools/tags/app/tags?ref=tag-app`.
+- In EW (owner, 2026-12-07), from `https://da.live/app/tlt-accenture/eds-avanade-poc/tools/tags/app/tags?ref=tag-app`:
+  the missing-ID prompt for the 5 existing tags, page counts, Find pages for Healthcare, Save, and
+  renaming Retail to Retail & Consumer, which the Tags plugin then showed. The saved
+  `taxonomy.json` has Adobe's four columns plus ID, every ID filled in, and the renamed tag still
+  `avanade:industry/retail`; the tags sheet was not touched.
+
+## After merging
+
+- Point the site's Apps → Tags card (the `apps` row in the EW config) at
+  `https://da.live/app/tlt-accenture/eds-avanade-poc/tools/tags/app/tags`, replacing Adobe's app.
