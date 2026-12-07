@@ -1,0 +1,51 @@
+# Tag app
+
+Date: 2026-12-07
+Status: version 1 built on branch `tag-app`, waiting for testing in EW
+
+Step 2 of the tagging feature, after the Tags plugin (`docs/specs/008-tag-plugin`). It replaces
+Adobe's Tags app (adobe-rnd/aem-apps) for this site, and covers the plan's items that needed an app.
+
+## Problems it solves
+
+- Adobe's app builds a tag's path from its names, so renaming or moving a tag strands the pages
+  that use it, and the tags it adds have no fixed ID.
+- Its Find pages opens every page in a folder to look for the tag, and only matches the exact tag:
+  searching a category doesn't find pages tagged with the tags under it (owner's note, step 1).
+- Nothing shows how much a tag is used before it's renamed or deleted.
+
+## Decisions (owner, 2026-12-04 to 2026-12-07)
+
+1. **Every tag gets a fixed ID in the sheet.** Saving writes all IDs into the ID column. Existing
+   rows keep the ID built from their names when the app first opened them, so pages tagged before
+   still match. A new tag gets its ID at its first save, from its final name, never one a tag or a
+   page already uses (`…-2` when taken).
+2. **Same sheet as Adobe's app**, the four columns plus ID and any columns the site adds, so the two
+   apps can be used side by side during the switch.
+3. **Find pages reads the tags sheet** (option B of the plugin), so it's instant, and it can include
+   the tags under a category.
+4. **Portable**, like the plugin: one folder, `tools/tags/app/`, sharing `tools/tags/shared/`.
+
+## Version 1 scope
+
+- Column browser with page counts; add namespaces and tags; rename and describe (applied as typed,
+  checked live: no empty names, no `:` `/` `,`, no repeats among siblings); move under another tag
+  or namespace; delete with a confirmation that names the tags inside and the pages affected.
+- Where a tag is used, with or without the tags under it, linked to each page in the editor.
+- Save (with a check that nobody changed the sheet since the app opened) and Publish.
+- A warning when two tags share an ID, and a prompt to save when tags have no fixed ID yet.
+
+Not yet: merging two tags (one update to the tags sheet), removing a deleted tag from pages,
+undo, and checks for pages whose tags are missing from the taxonomy across the whole site.
+
+## Testing
+
+- `test/tools/tags/taxonomy.test.js`: 7 app tests (writing the sheet back, extra columns, IDs
+  through rename and move, unique IDs, duplicate IDs, name checks, pages with child tags) and the
+  plugin's 9.
+- In a browser against a stand-in SDK with the site's real taxonomy and `/testpage` row: page
+  counts, Find pages with and without child tags (1 → 3 pages for Industry), live rename keeping
+  the ID, a blocked duplicate name, a new tag's ID set at save, Save writing every ID, move keeping
+  the ID, the delete confirmation, the unsaved-changes prompt, and Save refusing after someone
+  else's change.
+- Still to do: EW itself, from `https://da.live/app/tlt-accenture/eds-avanade-poc/tools/tags/app/tags?ref=tag-app`.
