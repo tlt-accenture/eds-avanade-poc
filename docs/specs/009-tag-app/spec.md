@@ -72,3 +72,10 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   panel's width).
 - Found by the install-guide test on `accenture-eds/tags-sandbox` and fixed in PR #41: the folder
   failed the standard boilerplate's lint.
+- **Check pages** (2026-12-07): checks every tagged page (one headers-only request each). Missing
+  pages whose ID is in the helper sheet are looked for across the site and offered **Move tags**;
+  the rest are offered **Remove tags**; then **Publish tag changes**. It also notes the IDs of
+  tagged pages that are still there, for pages tagged before the helper sheet existed.
+  Tested in EW on `tags-sandbox` (2026-12-07): `/moved-fifth` renamed to `/moved-sixth` without
+  opening Tags; Check pages listed the move, Move tags and Publish tag changes updated the live tags
+  sheet, and it recorded the home page's ID, which predates the helper sheet.

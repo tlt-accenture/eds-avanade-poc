@@ -1,16 +1,18 @@
 // eslint-disable-next-line import/no-unresolved
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
-  parseTaxonomy, label, search, pageUrl, pageName, readTags, writeTags,
+  parseTaxonomy, label, search, pageUrl, pageName, pagePath, readTags, writeTags, movedFrom,
+  recordPage,
 } from '../shared/taxonomy.js';
 import {
-  readSheet, writeSheet, readPage, sheetState, publish,
+  readSheet, writeSheet, readPage, pageInfo, findPage, sheetState, publish,
 } from '../shared/api.js';
 
 // where the sheets live, overridable per site from the library entry's path
 const params = new URLSearchParams(window.location.search);
 const TAXONOMY = params.get('taxonomy') || '/taxonomy.json';
 const SHEET = params.get('sheet') || '/metadata-tags.json';
+const PAGES = params.get('pages') || '/tags-pages.json';
 
 const root = document.querySelector('.tags');
 const $ = (selector) => root.querySelector(selector);
@@ -30,6 +32,10 @@ let url;
 let saved = [];
 let state = 'none';
 let pageHasTagsRow = false;
+let pageId = '';
+let moved = '';
+let stale = false;
+let newHome;
 let trail = [];
 const selected = new Set();
 
@@ -88,6 +94,32 @@ function renderResults() {
     : [el('li', { class: 'tags-empty' }, 'No tags match.')]));
 }
 
+// The page moved (in another tab, say) while this editor still has its old address, which is
+// what the editor gives the plugin. Reopening Tags here doesn't help; opening the page at its new
+// address does, so look it up by ID and link to it.
+function renderStale() {
+  const box = $('.tags-stale');
+  box.hidden = !stale;
+  if (!stale) return;
+  const editLink = (to) => `https://da.live/edit#/${site.org}/${site.repo}${pagePath(to).replace(/\.html$/, '')}`;
+  let where = 'Open the page from the file list to tag it.';
+  // undefined: not looked yet; null: looking; '': not found; else the new address
+  if (pageId && [undefined, null].includes(newHome)) where = 'Looking for its new address…';
+  if (newHome) {
+    where = el(
+      'span',
+      {},
+      `It's now at ${newHome}. `,
+      el('a', { href: editLink(newHome), target: '_blank', rel: 'noopener' }, 'Open it there ↗'),
+    );
+  }
+  if (newHome === '') where = 'It isn\'t anywhere in the site any more, so it was probably deleted.';
+  box.replaceChildren(
+    el('strong', {}, '⚠️ This page isn\'t at this address any more. '),
+    'It changed in another tab, and this editor still has the old address. ',
+    where,
+  );
+}
 // redrawing replaces the lists, so focus goes back to the same tag or opener afterwards
 function focusKey(node) {
   if (node?.dataset?.id) return `[data-id="${CSS.escape(node.dataset.id)}"]`;
@@ -118,6 +150,7 @@ function render() {
   $('.tags-none').hidden = selected.size > 0;
 
   const unknown = [...selected].filter((id) => !taxonomy.byId.has(id)).length;
+  renderStale();
   const warnings = [
     pageHasTagsRow && 'This page also has a Tags row in its Metadata table. That row wins over the tags saved here, so remove it from the page.',
     unknown && `${unknown} tag${unknown > 1 ? 's are' : ' is'} no longer in the taxonomy (renamed or deleted). Remove ${unknown > 1 ? 'them' : 'it'}, or add ${unknown > 1 ? 'them' : 'it'} back in the Tags app.`,
@@ -125,8 +158,12 @@ function render() {
   warning.textContent = warnings.join(' ');
   warning.hidden = !warnings.length;
 
+  const note = $('.tags-note');
+  note.textContent = moved ? `↪ This page used to be at ${moved}. Its tags have been brought over: click Save tags to keep them here.` : '';
+  note.hidden = !moved || stale;
+
   const dirty = saved.length !== selected.size || saved.some((id) => !selected.has(id));
-  saveBtn.disabled = !daFetch || !dirty;
+  saveBtn.disabled = !daFetch || !dirty || stale;
   publishBtn.disabled = !daFetch || dirty || state !== 'pending';
 }
 
@@ -147,16 +184,62 @@ function open(depth, index) {
   focusIn(depth + 1);
 }
 
+// The editor gives a plugin the page's address once, when it opens, and never says when it
+// changes. So before saving, and whenever the author comes back to the plugin, check the page is
+// still at that address and is the same page; if not, saving would put its tags at the old one.
+let checking;
+function checkStillHere() {
+  checking ??= (async () => {
+    try {
+      const info = await pageInfo(daFetch, site, pagePath(url));
+      stale = !info.exists || Boolean(pageId && info.id !== pageId);
+    } catch {
+      // can't tell (offline, say): leave it as it was rather than block the author
+    }
+    checking = undefined;
+    if (stale) {
+      render();
+      // it sits above the lists, so bring it into view if the author has scrolled down
+      $('.tags-stale').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+    if (stale && pageId && newHome === undefined) {
+      newHome = null;
+      findPage(daFetch, site, pageId)
+        .then((path) => { newHome = path ? pageUrl(path) : ''; })
+        .catch(() => { newHome = undefined; })
+        .finally(render);
+    }
+    return !stale;
+  })();
+  return checking;
+}
+
 async function save() {
   saveBtn.disabled = true;
   say('Saving…');
+  if (!(await checkStillHere())) {
+    say('');
+    render();
+    return;
+  }
   try {
-    // re-read first, so tags another author saved for another page in the meantime survive
+    // re-read first, so tags another author saved for another page in the meantime survive;
+    // a moved page's tags leave its old address
     const rows = await readSheet(daFetch, site, SHEET);
-    await writeSheet(daFetch, site, SHEET, writeTags(rows, url, [...selected]));
+    const next = writeTags(rows, url, [...selected]);
+    await writeSheet(daFetch, site, SHEET, moved ? writeTags(next, moved, []) : next);
+    // remember which page is at this address, so its tags can follow it if it moves
+    if (pageId) {
+      const pages = await readSheet(daFetch, site, PAGES);
+      const updated = recordPage(pages, url, pageId);
+      const changed = JSON.stringify(updated) !== JSON.stringify(pages);
+      if (changed) await writeSheet(daFetch, site, PAGES, updated);
+    }
+    const from = moved;
+    moved = '';
     saved = [...selected];
     state = 'pending';
-    say('Saved. Not live yet: click Publish tags to show them on the site.');
+    say(`Saved${from ? `, and moved this page's tags from ${from}` : ''}. Not live yet: click Publish tags to show them on the site.`);
   } catch (error) {
     say(error.message);
   }
@@ -190,6 +273,15 @@ root.addEventListener('click', (e) => {
 });
 
 input.addEventListener('input', render);
+
+// coming back to the plugin: its window gets focus, its tab shows again, or the author clicks in
+// it (a click doesn't refocus a plugin that kept focus while the author was elsewhere)
+const recheck = () => { if (daFetch && !stale) checkStillHere(); };
+window.addEventListener('focus', recheck);
+document.addEventListener('pointerdown', recheck);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') recheck();
+});
 input.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && input.value) {
     e.preventDefault();
@@ -244,18 +336,28 @@ function hasTagsRow(html) {
   };
   showPage(pageName(url));
   try {
-    const [taxonomyRows, rows, page, sheet] = await Promise.all([
+    const [taxonomyRows, rows, page, sheet, pages] = await Promise.all([
       readSheet(daFetch, site, TAXONOMY),
       readSheet(daFetch, site, SHEET),
       readPage(daFetch, site, context.path),
       sheetState(daFetch, site, SHEET),
+      readSheet(daFetch, site, PAGES),
     ]);
     taxonomy = parseTaxonomy(taxonomyRows);
     saved = readTags(rows, url);
     saved.forEach((id) => selected.add(id));
     state = sheet;
-    pageHasTagsRow = hasTagsRow(page);
-    showPage(pageName(url, page));
+    pageId = page.id;
+    pageHasTagsRow = hasTagsRow(page.html);
+    showPage(pageName(url, page.html));
+    // no tags here, but this page was tagged at another address: it moved, so offer its tags,
+    // unless another page has since taken that address
+    const from = !saved.length && movedFrom(pages, pageId, url);
+    const oldTags = from ? readTags(rows, from) : [];
+    if (oldTags.length && !(await pageInfo(daFetch, site, pagePath(from))).exists) {
+      moved = from;
+      oldTags.forEach((id) => selected.add(id));
+    }
     if (taxonomy.namespaces.length === 1) trail = [taxonomy.namespaces[0]];
     if (!taxonomy.tags.length) say('There are no tags yet. Add some in the Tags app first.');
     else if (state === 'pending') say('Saved tag changes on this site aren\'t live yet. Click Publish tags to show them.');

@@ -84,3 +84,23 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
 - The header names the page: "Home page" for `/` (a bare `/` read like a missing value), otherwise
   its first Heading 1, its Metadata title, or its address in words, with the address below. Each
   line is cut to one line with "…", and the full text is on hover.
+- **Moved pages keep their tags** (2026-12-07). Every EW page has an ID (`x-da-id`) that a move or
+  rename keeps and a copy replaces (da-admin's copy code; confirmed by renaming `move-test` to
+  `moved-test` in `tags-sandbox`). Save notes the page's ID in a private helper sheet,
+  `/tags-pages.json` (URL, Page ID), never published because every tags-sheet column would reach
+  pages' heads. Opened on a page with no tags whose ID was tagged at another address that's now
+  empty, the plugin ticks the old tags and says "This page used to be at …"; Save moves them.
+- **A page that moves while Tags is open** (owner's testing, 2026-12-07). The editor gives a plugin
+  the page's address once, from the editor tab, and has no page-change message (checked in the EW
+  SDK). Renamed in another tab, the old tab and any Tags opened there keep the old address, so Save
+  would put tags there. Before every Save, and on any focus, click or return to the plugin, it
+  checks (one headers-only request) that the page is still at that address with the same ID. If
+  not, Save is switched off and a warning at the top says so, finds the page by ID across the site
+  and links to it ("It's now at … Open it there ↗"), or says it was probably deleted. Reopening Tags
+  in the old tab can't help, so the warning says to open the page at its new address.
+- **Every EW read skips the browser cache.** EW's replies carry a Last-Modified date but no caching
+  rules, so browsers may reuse an old reply: the first "still here?" check saw a renamed page as
+  still there. This also keeps the re-read before each save honest.
+- Tested in EW on `tags-sandbox`: tagged `/moved-test`, renamed it to `/moved-again`, `/moved-third`
+  and `/moved-fourth` (once under an open Tags), followed the link to `/moved-fifth` and saved; the
+  tags sheet moved the row and left nothing at the old addresses.

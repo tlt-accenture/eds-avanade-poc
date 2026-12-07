@@ -190,3 +190,29 @@ export function pagesFor(tag, used, withChildren = false) {
   const ids = [tag, ...(withChildren ? descendants(tag) : [])].map((t) => t.id);
   return [...new Set(ids.flatMap((id) => [...(used.get(id) || [])]))].sort();
 }
+
+// the page's source file for its URL: / is /index.html, /en-us/ is /en-us/index.html
+export const pagePath = (url) => `${url.endsWith('/') ? `${url}index` : url}.html`;
+
+// moves a page's tags to its new address, merged with any it already has there
+export function moveTags(rows, from, to) {
+  const merged = [...new Set([...readTags(rows, to), ...readTags(rows, from)])];
+  return writeTags(writeTags(rows, to, merged), from, []);
+}
+
+// The page index is a private helper sheet (never published, so never in a page's head): which
+// EW page ID was last seen at which URL, so tags can follow a page that's moved or renamed.
+
+export const PAGE_ID = 'Page ID';
+
+// the address a page with this ID was tagged at before, when it isn't this one
+export const movedFrom = (pages, id, url) => (id
+  ? pages.find((row) => row[PAGE_ID] === id && row.URL !== url)?.URL || '' : '');
+
+// records that the page with this ID is at this URL, replacing what was known about either
+export function recordPage(pages, url, id) {
+  const rest = pages.filter((row) => row.URL !== url && row[PAGE_ID] !== id);
+  return id ? [...rest, { URL: url, [PAGE_ID]: id }] : rest;
+}
+
+export const forgetPage = (pages, url) => pages.filter((row) => row.URL !== url);

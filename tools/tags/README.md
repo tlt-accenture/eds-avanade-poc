@@ -28,6 +28,10 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
   as a `Tags` row in a page's Metadata table would, and the query index can collect them. The head
   shows the IDs, not the names (`avanade:industry/healthcare`), which suits features that match tags,
   such as related content. Showing names to search engines instead is an open decision.
+- **Moved pages keep their tags:** every page in EW has an ID that stays the same when the page is
+  moved or renamed (a copy gets a new one). A private helper sheet, `/tags-pages.json` (`URL`,
+  `Page ID`), notes which page is at which address. It's never published, because every column of
+  the tags sheet would end up in pages' heads.
 
 ### Plugin
 
@@ -36,6 +40,13 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
   not only this page's.
 - **Warnings:** a page that still has its own `Tags` row (it wins over the sheet), and tags that are
   no longer in the taxonomy.
+- **A moved page:** opened at its new address, the plugin recognizes it by its ID, ticks its old
+  tags and says where it used to be. **Save tags** moves the tags to the new address. Save also notes
+  each page's ID in the helper sheet.
+- **A page that moves while Tags is open** (renamed in another tab, say): the editor tab, and so the
+  plugin, still has the old address, and the editor never tells a plugin it changed. Before each
+  Save, and whenever the author comes back to it, the plugin checks the page is still there; if
+  not, it switches Save off, finds the page by its ID and links to its new address.
 
 ### App
 
@@ -48,6 +59,10 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
   Pages keep the tag; the plugin flags it as no longer in the taxonomy.
 - **Save** stops if the taxonomy changed since the app opened (in Adobe's app, say), so nobody's
   edits are overwritten. **Publish** makes the saved taxonomy live for the site.
+- **Check pages** (with nothing selected) checks every tagged page. Pages that moved are found by
+  their ID across the site, with **Move tags**; pages that are gone get **Remove tags**. **Publish
+  tag changes** then publishes the tags sheet. It also notes the IDs of pages tagged before the
+  helper sheet existed, so their later moves can be followed.
 
 ## Install in a site
 
@@ -97,6 +112,7 @@ Add these to the app's or the library row's `path` when a site keeps its sheets 
 |---|---|
 | `taxonomy` | `/taxonomy.json` |
 | `sheet` | `/metadata-tags.json` |
+| `pages` | `/tags-pages.json` (the private helper sheet; don't add it to bulk metadata) |
 | `org`, `site` | the site EW opened the app for (app only) |
 
 For example `…/tags.html?taxonomy=/config/taxonomy.json`.

@@ -2,6 +2,7 @@ import { expect } from '@esm-bundle/chai';
 import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
   index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
+  pagePath, moveTags, movedFrom, recordPage, forgetPage,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -177,5 +178,46 @@ describe('page names', () => {
     expect(pageName('/drafts/case-study_a')).to.equal('case study a');
     expect(pageName('/en-us/')).to.equal('en us home page');
     expect(pageName('/drafts/caf%C3%A9-menu', page('<div><p>No heading</p></div>'))).to.equal('café menu');
+  });
+});
+
+describe('moved pages', () => {
+  const ID = '3acb396d-57e0-4aff-9e29-99acc3c7a46c';
+
+  it('finds the page source for a URL', () => {
+    expect(pagePath('/')).to.equal('/index.html');
+    expect(pagePath('/en-us/')).to.equal('/en-us/index.html');
+    expect(pagePath('/insights/case-a')).to.equal('/insights/case-a.html');
+  });
+
+  it('knows where a page with this ID was tagged before', () => {
+    const pages = [{ URL: '/move-test', 'Page ID': ID }, { URL: '/other', 'Page ID': 'b' }];
+    expect(movedFrom(pages, ID, '/moved-test')).to.equal('/move-test');
+    expect(movedFrom(pages, ID, '/move-test')).to.equal('');
+    expect(movedFrom(pages, 'unknown', '/x')).to.equal('');
+    expect(movedFrom(pages, '', '/x')).to.equal('');
+  });
+
+  it('records one row per page and per address', () => {
+    const pages = [{ URL: '/move-test', 'Page ID': ID }, { URL: '/taken', 'Page ID': 'old' }];
+    expect(recordPage(pages, '/moved-test', ID)).to.deep.equal([
+      { URL: '/taken', 'Page ID': 'old' }, { URL: '/moved-test', 'Page ID': ID },
+    ]);
+    expect(recordPage(pages, '/taken', 'new').map((r) => r['Page ID'])).to.deep.equal([ID, 'new']);
+    expect(recordPage(pages, '/x', '')).to.have.length(2);
+    expect(forgetPage(pages, '/taken')).to.deep.equal([{ URL: '/move-test', 'Page ID': ID }]);
+  });
+
+  it('moves a page\'s tags to its new address, merged with any already there', () => {
+    const rows = [
+      { URL: '/move-test', Tags: 'sandbox:topic/news, sandbox:topic' },
+      { URL: '/moved-test', Tags: 'sandbox:topic/events' },
+      { URL: '/other', Tags: 'sandbox:topic' },
+    ];
+    expect(moveTags(rows, '/move-test', '/moved-test')).to.deep.equal([
+      { URL: '/moved-test', Tags: 'sandbox:topic/events, sandbox:topic/news, sandbox:topic' },
+      { URL: '/other', Tags: 'sandbox:topic' },
+    ]);
+    expect(moveTags([{ URL: '/a', Tags: 'x' }], '/a', '/b')).to.deep.equal([{ URL: '/b', Tags: 'x' }]);
   });
 });

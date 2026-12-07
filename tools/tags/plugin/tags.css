@@ -243,11 +243,27 @@ body {
   color: var(--tags-muted);
 }
 
-.tags-warning {
+.tags-warning,
+.tags-note,
+.tags-stale {
   margin: 0;
   padding: 8px 10px;
   border-radius: 4px;
   background: var(--tags-warn);
+}
+
+.tags-note {
+  border-inline-start: 3px solid var(--tags-accent);
+  background: var(--tags-raised);
+}
+
+.tags-stale {
+  border-inline-start: 3px solid light-dark(#c76000, #ff9e43);
+
+  a {
+    color: var(--tags-accent);
+    font-weight: 600;
+  }
 }
 
 .tags-actions {
