@@ -1,0 +1,265 @@
+/* self-contained on purpose: no site styles, so the plugin looks the same in any repo */
+:root {
+  color-scheme: light dark;
+
+  --tags-text: light-dark(#1b1b1b, #f1f1f1);
+  --tags-muted: light-dark(#595959, #b5b5b5);
+  --tags-line: light-dark(#d3d3d3, #494949);
+  --tags-surface: light-dark(#fff, #1b1b1b);
+  --tags-raised: light-dark(#f4f4f4, #2c2c2c);
+  --tags-accent: light-dark(#0058e4, #88b6ff);
+  --tags-on-accent: light-dark(#fff, #001942);
+  --tags-warn: light-dark(#fff4e0, #3a2a12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 14px/1.4 system-ui, sans-serif;
+  color: var(--tags-text);
+  background: var(--tags-surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--tags-accent);
+  outline-offset: 2px;
+}
+
+.tags {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+
+  &[aria-busy] > :not(.tags-header) {
+    visibility: hidden;
+  }
+}
+
+.tags-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+
+  h1 {
+    margin: 0;
+    font-size: 18px;
+  }
+}
+
+.tags-page {
+  margin: 0;
+  color: var(--tags-muted);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.tags-search {
+  display: grid;
+  gap: 4px;
+
+  label {
+    font-weight: 600;
+  }
+
+  input {
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--tags-line);
+    border-radius: 4px;
+    color: inherit;
+    background: var(--tags-surface);
+  }
+}
+
+.tags-selected h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.tags-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 2px 2px 10px;
+    border-radius: 999px;
+    background: var(--tags-raised);
+    border: 1px solid var(--tags-line);
+  }
+
+  .is-unknown {
+    border-style: dashed;
+    background: var(--tags-warn);
+  }
+
+  button {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 50%;
+    font-size: 16px;
+    line-height: 1;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--tags-line);
+    }
+  }
+}
+
+.tags-none {
+  margin: 0;
+  color: var(--tags-muted);
+}
+
+.tags-browser {
+  display: flex;
+  min-height: 220px;
+  overflow-x: auto;
+  border: 1px solid var(--tags-line);
+  border-radius: 4px;
+}
+
+.tags-column {
+  flex: 0 0 200px;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border-inline-end: 1px solid var(--tags-line);
+
+  li {
+    display: flex;
+    align-items: center;
+    padding-inline-end: 4px;
+
+    &.is-open {
+      background: var(--tags-raised);
+    }
+  }
+}
+
+.tags-check {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    margin: 0;
+    accent-color: var(--tags-accent);
+  }
+}
+
+.tags-name {
+  overflow-wrap: anywhere;
+}
+
+.tags-open {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--tags-line);
+  }
+
+  .tags-column:first-child & {
+    flex: 1;
+    padding: 6px 8px;
+    text-align: start;
+
+    &::after {
+      content: ' ›';
+    }
+  }
+}
+
+.tags-results {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--tags-line);
+  border-radius: 4px;
+
+  .tags-check {
+    flex-wrap: wrap;
+  }
+}
+
+.tags-crumb,
+.tags-desc {
+  color: var(--tags-muted);
+  font-size: 12px;
+}
+
+.tags-desc {
+  flex-basis: 100%;
+  padding-inline-start: 24px;
+}
+
+.tags-empty {
+  padding: 6px 8px;
+  color: var(--tags-muted);
+}
+
+.tags-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--tags-warn);
+}
+
+.tags-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  button {
+    font: inherit;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--tags-accent);
+    color: var(--tags-accent);
+    background: none;
+    cursor: pointer;
+
+    &[data-action="save"] {
+      color: var(--tags-on-accent);
+      background: var(--tags-accent);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+}
+
+.tags-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tags-muted);
+}
