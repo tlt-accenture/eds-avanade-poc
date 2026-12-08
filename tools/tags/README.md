@@ -69,12 +69,14 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
   other one with their IDs, and the tag is removed. It asks first, needs no unsaved changes, and
   refuses if a tag inside would clash by name. Pages are retagged before the taxonomy is saved, so a
   failure halfway leaves them on a tag that still exists. **Publish** then publishes both.
-- **Save** stops if the taxonomy changed since the app opened (in Adobe's app, say), so nobody's
-  edits are overwritten. **Publish** makes the saved taxonomy live for the site.
-- **Check pages** (with nothing selected) checks every tagged page. Pages that moved are found by
-  their ID across the site, with **Move tags**; pages that are gone get **Remove tags**. **Publish
-  tag changes** then publishes the tags sheet. It also notes the IDs of pages tagged before the
-  helper sheet existed, so their later moves can be followed.
+- **Changes made elsewhere** (in the taxonomy sheet, another tab or Adobe's app): coming back to
+  the app, it shows the latest. With unsaved edits, it warns at once instead, and **Save** stays off
+  so nobody's edits are overwritten. **Publish** makes the saved taxonomy live for the site.
+- **Check pages** (with nothing selected: **✕ Close** or Esc goes back to it) checks every tagged
+  page. Pages that moved are found by their ID across the site, with **Move tags**; pages that are
+  gone get **Remove tags**; tags on pages that are no longer in the taxonomy (deleted in Adobe's
+  app, say) get **Remove tag**. **Publish tag changes** then publishes the tags sheet. It also notes
+  the IDs of pages tagged before the helper sheet existed, so their later moves can be followed.
 
 ## Install in a site
 

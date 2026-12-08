@@ -109,3 +109,30 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   hover) instead of widening a column, and when the selection changes the newest column scrolls
   into view, like AEM's column view (at 1024px the first column scrolls off to the left).
   Checked in EW on `tags-sandbox` (2026-12-08) with a tag three levels down: the columns fit.
+- **Check pages finds old tags** (2026-12-08): since Delete removes tags from pages, the only tags
+  left on pages that aren't in the taxonomy are ones deleted before that, in Adobe's app, or in the
+  sheet by hand. Check pages (now headed "Check tagged pages") lists each with its page count (pages
+  on hover) and **Remove tag**, which takes it off every page (`unknownTags`, `removeTagRows`).
+  It compares against the saved taxonomy, read fresh, so unsaved deletes are left to Save and a
+  tag added in another tab isn't taken for an old one; Remove re-reads the taxonomy first and
+  leaves the tag if it's back. Pages that are gone aren't listed twice.
+  Tested in EW on `tags-sandbox` (2026-12-08): Legacy was put on `/moved-sixth`, then its row was
+  deleted straight from the taxonomy sheet (as Adobe's app would); Check pages listed it on 1 page,
+  Remove tag took it off, and Publish tag changes made that live.
+- **Two fixes from Tracy's testing** (2026-12-08): once a namespace or tag was selected there was
+  no way back to the overview, where Check pages is, without reloading. The details panel now has
+  **✕ Close**, and Esc (outside a text field) does the same; unsaved edits stay. And the Check pages
+  section could be wider than the panel (a long tag ID or address pushed **Remove tag** off the
+  edge): it now keeps to the panel's width, and result lines wrap instead of being cut.
+  Tested in EW on `tags-sandbox` (2026-12-08): Close and Esc returned to the overview, and the
+  old-tag line wrapped inside the panel with Remove tag beside it.
+- **Catches up with changes made elsewhere** (2026-12-08, found by Tracy): the app read the
+  taxonomy once, so a tag deleted straight from the sheet still showed until a reload, while Check
+  pages (which reads the saved taxonomy) already called it an old tag. Coming back to the app (focus,
+  tab shown, or a click; at most every 3 seconds) it re-reads the taxonomy, the tags sheet and the
+  publish state. With no unsaved edits it shows the latest, keeps the selection where it still
+  exists and says it updated; with unsaved edits it shows the "someone changed the taxonomy"
+  warning at once (it used to appear only at Save). It redraws only when something changed, and
+  skips while Save or Merge is writing, so its own write isn't taken for someone else's.
+  Tested in EW on `tags-sandbox` (2026-12-08): with the app open, Legacy's row was deleted from
+  the taxonomy sheet in another tab; clicking back in the app removed it from the Topic column.
