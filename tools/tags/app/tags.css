@@ -283,6 +283,17 @@ textarea {
   font-size: 12px;
 }
 
+.app-details-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  .app-close {
+    padding: 2px 10px;
+  }
+}
+
 .app-kind {
   margin: 0;
   color: var(--app-muted);
@@ -364,6 +375,9 @@ textarea {
 
 .app-check {
   display: grid;
+
+  /* as wide as the panel: a long tag ID or address wraps instead of widening it */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin-top: 14px;
   padding-top: 12px;
@@ -376,6 +390,7 @@ textarea {
 
 .app-check-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -391,9 +406,7 @@ textarea {
 .app-check-page {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .app-done {
