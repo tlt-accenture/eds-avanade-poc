@@ -87,3 +87,12 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   on a tag that still exists. The header's Publish then publishes the taxonomy and the tags sheet.
   Tested in EW on `tags-sandbox` (2026-12-08): merged Press, then Updates, into News. Pages were
   retagged once, the tags sheet was written a second before the taxonomy, and Publish made both live.
+- **Delete removes the tag from its pages** (2026-12-08): pages used to keep a deleted tag, which
+  the plugin flagged. Deleting stays a local edit until Save; Save writes the taxonomy, then takes
+  the deleted tags (and the tags inside them) off every page in the tags sheet, dropping rows left
+  with nothing. The taxonomy goes first because a failure then leaves today's flagged tag, and
+  Save stays on to retry. There's no "keep it on pages" choice: a deleted tag can't be re-added
+  with its old ID (new tags never reuse an ID a page has), so keeping it would help nobody.
+  Tested in EW on `tags-sandbox` (2026-12-08): deleted Archive, which was on `/moved-sixth`; Save
+  wrote the taxonomy, then the tags sheet 1.5 seconds later, Publish made both live, and Tags left
+  open on the page dropped Archive and kept Events and News.
