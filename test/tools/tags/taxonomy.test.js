@@ -2,7 +2,7 @@ import { expect } from '@esm-bundle/chai';
 import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
   index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
-  pagePath, moveTags, movedFrom, recordPage, forgetPage, mergeTagRows, rebaseTags,
+  pagePath, moveTags, movedFrom, recordPage, forgetPage, mergeTagRows, rebaseTags, removeTagRows,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -252,5 +252,23 @@ describe('catching up with tags changed elsewhere', () => {
 
   it('keeps what the author ticked and unticked meanwhile', () => {
     expect(rebaseTags([events, press], [press, x], [events, news])).to.deep.equal([news, x]);
+  });
+});
+
+describe('removing deleted tags from pages', () => {
+  it('takes them off every page, and drops rows left with nothing', () => {
+    const rows = [
+      { URL: '/a', Tags: 't:news, t:press' },
+      { URL: '/b', Tags: 't:press/2024' },
+      { URL: '/c', Tags: 't:press', Template: 'article' },
+      { URL: '/d', Tags: 't:events' },
+    ];
+    const next = removeTagRows(rows, ['t:press', 't:press/2024']);
+    expect(next).to.deep.equal([
+      { URL: '/a', Tags: 't:news' },
+      { URL: '/c', Tags: '', Template: 'article' },
+      { URL: '/d', Tags: 't:events' },
+    ]);
+    expect(next[2]).to.equal(rows[3]);
   });
 });
