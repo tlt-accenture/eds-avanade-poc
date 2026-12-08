@@ -3,7 +3,7 @@ import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, index, serializeTaxonomy, uniqueId, nameProblem, descendants, label, usage,
   pagesFor, pageLabel, pageUrl, pagePath, splitTags, writeTags, moveTags, recordPage, forgetPage,
-  PAGE_ID, mergeTagRows,
+  PAGE_ID, mergeTagRows, removeTagRows,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, sheetState, publish, pageInfo, listPages, eachLimited,
@@ -44,6 +44,8 @@ let check = null;
 let tagsPending = false;
 let mergeTargets = [];
 let mergeInto = null;
+// IDs deleted since the last save: saving removes them from their pages
+let deletedIds = [];
 
 const say = (text) => { status.textContent = text; };
 const isNamespace = (node) => !node.namespace;
@@ -215,8 +217,8 @@ function renderDelete(node) {
   const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
   const text = [
     `Delete ${node.name}?`,
-    inside && `This also deletes the ${plural(inside, 'tag')} inside it.`,
-    pages && `It's on ${plural(pages, 'page')}: the tag stays on ${pages > 1 ? 'those pages' : 'that page'}, and the Tags plugin flags it as no longer in the taxonomy.`,
+    inside && `This also deletes ${inside > 1 ? `the ${inside} tags` : 'the tag'} inside it.`,
+    pages && `It's on ${plural(pages, 'page')}: saving removes it from ${pages > 1 ? 'those pages' : 'that page'} too.`,
   ].filter(Boolean).join(' ');
   return el(
     'div',
@@ -323,7 +325,8 @@ function renderDetails() {
 }
 
 function buttons() {
-  saveBtn.disabled = !daFetch || conflict || Boolean(problem) || !(dirty || missingIds);
+  saveBtn.disabled = !daFetch || conflict || Boolean(problem)
+    || !(dirty || missingIds || deletedIds.length);
   publishBtn.disabled = !daFetch || dirty || !(state === 'pending' || tagsPending);
 }
 
@@ -419,11 +422,31 @@ function move() {
 
 function remove() {
   const node = selected;
+  const pages = pagesOf(node, true).length;
+  deletedIds.push(...[node, ...descendants(node)].map((tag) => tag.id).filter(Boolean));
   siblingsOf(node).splice(siblingsOf(node).indexOf(node), 1);
   selected = node.parent || null;
   confirming = false;
   changed();
-  say(`Deleted ${node.name}. Save to keep the change.`);
+  say(`Deleted ${node.name}. Save to keep the change${pages ? ` and remove it from ${pages} page${pages > 1 ? 's' : ''}` : ''}.`);
+}
+
+// after the taxonomy is saved, so a failure leaves pages on a tag the plugin flags, and Save
+// stays on to try again
+async function removeDeleted() {
+  if (!deletedIds.length) return 0;
+  const rows = await readSheet(daFetch, site, SHEET);
+  const next = removeTagRows(rows, deletedIds);
+  const cleaned = rows.filter((row) => splitTags(row.Tags).some((id) => deletedIds.includes(id)))
+    .length;
+  if (cleaned) {
+    await writeSheet(daFetch, site, SHEET, next);
+    tagsPending = true;
+  }
+  tagRows = next;
+  used = usage(next);
+  deletedIds = [];
+  return cleaned;
 }
 
 async function save() {
@@ -450,7 +473,8 @@ async function save() {
     missingIds = 0;
     state = 'pending';
     tax = index(tax.namespaces);
-    say('Saved. The Tags plugin sees the changes now; Publish makes them live on the site.');
+    const cleaned = await removeDeleted();
+    say(`Saved${cleaned ? `, and removed deleted tags from ${cleaned} page${cleaned > 1 ? 's' : ''}` : ''}. The Tags plugin sees the changes now; Publish makes them live on the site.`);
   } catch (error) {
     say(error.message);
   }

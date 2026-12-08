@@ -226,6 +226,15 @@ export function mergeTagRows(rows, from, to) {
   });
 }
 
+// a deleted tag, and the tags inside it, leave every page that had them
+export function removeTagRows(rows, ids) {
+  return rows.flatMap((row) => {
+    const tags = splitTags(row.Tags);
+    if (!tags.some((id) => ids.includes(id))) return [row];
+    return writeTags([row], row.URL, tags.filter((id) => !ids.includes(id)));
+  });
+}
+
 // A page's tags changed elsewhere (a merge, say) while an author had it open: start from the
 // latest, then reapply what the author ticked or unticked since `saved` was read.
 export function rebaseTags(saved, selected, latest) {
