@@ -3,6 +3,7 @@ import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
   index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
   pagePath, moveTags, movedFrom, recordPage, forgetPage, mergeTagRows, rebaseTags, removeTagRows,
+  unknownTags,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -270,5 +271,19 @@ describe('removing deleted tags from pages', () => {
       { URL: '/d', Tags: 't:events' },
     ]);
     expect(next[2]).to.equal(rows[3]);
+  });
+});
+
+describe('finding tags no longer in the taxonomy', () => {
+  it('lists each unknown tag with its pages', () => {
+    const rows = [
+      { URL: '/b', Tags: 't:news, t:old' },
+      { URL: '/a', Tags: 't:old' },
+      { URL: '/c', Tags: 't:gone, t:news' },
+    ];
+    expect(unknownTags(rows, new Map([['t:news', {}]]))).to.deep.equal([
+      { id: 't:gone', urls: ['/c'] },
+      { id: 't:old', urls: ['/a', '/b'] },
+    ]);
   });
 });

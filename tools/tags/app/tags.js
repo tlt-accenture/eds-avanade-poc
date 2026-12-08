@@ -3,7 +3,7 @@ import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, index, serializeTaxonomy, uniqueId, nameProblem, descendants, label, usage,
   pagesFor, pageLabel, pageUrl, pagePath, splitTags, writeTags, moveTags, recordPage, forgetPage,
-  PAGE_ID, mergeTagRows, removeTagRows,
+  PAGE_ID, mergeTagRows, removeTagRows, unknownTags,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, sheetState, publish, pageInfo, listPages, eachLimited,
@@ -47,6 +47,17 @@ let mergeInto = null;
 // IDs deleted since the last save: saving removes them from their pages
 let deletedIds = [];
 let scrolledFor;
+// while Save or Merge writes the taxonomy, catching up would take our write for someone else's
+let busy = false;
+const run = async (fn) => {
+  busy = true;
+  try {
+    await fn();
+  } finally {
+    busy = false;
+  }
+};
+const countMissing = (rows) => rows.filter((row) => String(row.Tag ?? '').trim() && !String(row.ID ?? '').trim()).length;
 
 const say = (text) => { status.textContent = text; };
 const isNamespace = (node) => !node.namespace;
@@ -242,6 +253,7 @@ function renderCheck() {
     ? el('span', { class: 'app-done' }, done)
     : el('button', { type: 'button', 'data-action': action, 'data-i': i }, text));
   const result = check && !check.running && (check.moved.length || check.gone.length
+    || check.unknown.length
     ? el(
       'ul',
       { class: 'app-check-list' },
@@ -257,6 +269,17 @@ function renderCheck() {
         el('span', { class: 'app-check-page', title: g.url }, `${pageLabel(g.url)} is gone`),
         fixButton('fix-remove', i, 'Remove tags', g.done && '✓ Removed'),
       )),
+      ...check.unknown.map((u, i) => el(
+        'li',
+        {},
+        el(
+          'span',
+          { class: 'app-check-page', title: u.urls.map(pageLabel).join('\n') },
+          el('code', {}, u.id),
+          ` isn't in the taxonomy, on ${u.urls.length} page${u.urls.length > 1 ? 's' : ''}`,
+        ),
+        fixButton('fix-unknown', i, 'Remove tag', u.done && '✓ Removed'),
+      )),
     )
     : el('p', {}, check.checked === 1
       ? 'Checked 1 tagged page. It\'s still at its address, so its tags are fine.'
@@ -264,8 +287,8 @@ function renderCheck() {
   return el(
     'div',
     { class: 'app-check' },
-    el('h3', {}, 'Moved or deleted pages'),
-    el('p', { class: 'app-hint' }, 'Checks every tagged page. A page that moved can take its tags along; a deleted page\'s tags can be removed.'),
+    el('h3', {}, 'Check tagged pages'),
+    el('p', { class: 'app-hint' }, 'Checks every tagged page. A page that moved can take its tags along; a deleted page\'s tags can be removed, and so can tags that are no longer in the taxonomy.'),
     el('button', { type: 'button', 'data-action': 'check', disabled: Boolean(check?.running) }, 'Check pages'),
     check?.running ? el('p', { class: 'app-hint', role: 'status' }, check.text) : '',
     result || '',
@@ -308,7 +331,14 @@ function renderDetails() {
   const node = selected;
   const tag = !isNamespace(node);
   details.replaceChildren(
-    el('p', { class: 'app-kind' }, tag ? 'Tag' : 'Namespace'),
+    el(
+      'div',
+      { class: 'app-details-top' },
+      el('p', { class: 'app-kind' }, tag ? 'Tag' : 'Namespace'),
+      el('button', {
+        type: 'button', class: 'app-close', 'data-action': 'close', title: 'Back to the overview and Check pages (Esc)',
+      }, '✕ Close'),
+    ),
     el('h2', {}, nameOf(node)),
     el('label', { for: 'name' }, 'Name'),
     el('p', { id: 'name-help', class: 'app-hint' }, tag ? 'What authors see in the Tags plugin.' : 'Authors see it as a heading over its tags in the Tags plugin.'),
@@ -561,7 +591,7 @@ async function publishTaxonomy() {
 
 async function runCheck() {
   check = {
-    running: true, text: 'Checking tagged pages…', moved: [], gone: [], checked: 0,
+    running: true, text: 'Checking tagged pages…', moved: [], gone: [], unknown: [], checked: 0,
   };
   render();
   try {
@@ -604,8 +634,13 @@ async function runCheck() {
     const gone = missing.filter((url) => !moved.some((m) => m.from === url)).sort()
       .map((url) => ({ url }));
     moved.sort((a, b) => a.from.localeCompare(b.from));
+    // against the saved taxonomy, so a tag added in another tab isn't taken for an old one, and
+    // unsaved deletes are left to Save; a gone page's tags are already offered above
+    const saved = parseTaxonomy(await readSheet(daFetch, site, TAXONOMY));
+    const live = tagRows.filter((row) => !gone.some((g) => g.url === row.URL));
+    const unknown = unknownTags(live, saved.byId);
     check = {
-      running: false, moved, gone, checked: urls.length,
+      running: false, moved, gone, unknown, checked: urls.length,
     };
   } catch (error) {
     check = null;
@@ -616,14 +651,25 @@ async function runCheck() {
 
 // one fix at a time, each re-reading the sheets first, so others' changes survive
 async function fix(kind, i) {
-  const item = kind === 'move' ? check.moved[i] : check.gone[i];
+  const item = check[kind][i];
   try {
+    if (kind === 'unknown' && parseTaxonomy(await readSheet(daFetch, site, TAXONOMY)).byId.has(item.id)) {
+      say(`${item.id} is in the taxonomy again (someone added it since), so it stays on its pages.`);
+      render();
+      return;
+    }
     const rows = await readSheet(daFetch, site, SHEET);
-    tagRows = kind === 'move' ? moveTags(rows, item.from, item.to) : writeTags(rows, item.url, []);
+    tagRows = {
+      moved: () => moveTags(rows, item.from, item.to),
+      gone: () => writeTags(rows, item.url, []),
+      unknown: () => removeTagRows(rows, [item.id]),
+    }[kind]();
     await writeSheet(daFetch, site, SHEET, tagRows);
-    const pages = await readSheet(daFetch, site, PAGES);
-    await writeSheet(daFetch, site, PAGES, kind === 'move'
-      ? recordPage(forgetPage(pages, item.from), item.to, item.id) : forgetPage(pages, item.url));
+    if (kind !== 'unknown') {
+      const pages = await readSheet(daFetch, site, PAGES);
+      await writeSheet(daFetch, site, PAGES, kind === 'moved'
+        ? recordPage(forgetPage(pages, item.from), item.to, item.id) : forgetPage(pages, item.url));
+    }
     used = usage(tagRows);
     item.done = true;
     tagsPending = true;
@@ -642,6 +688,13 @@ async function publishTagChanges() {
     say(error.message);
   }
   render();
+}
+
+// back to the overview, where Check pages is; unsaved edits stay
+function close() {
+  const [top] = trailOf(selected);
+  select(null);
+  browser.querySelector(`[data-node="${registry.indexOf(top)}"]`)?.focus();
 }
 
 root.addEventListener('click', (e) => {
@@ -678,13 +731,13 @@ root.addEventListener('click', (e) => {
     render();
     $('[data-action="merge"]')?.focus();
   }
-  if (action === 'confirm-merge') merge();
-  if (action === 'save') save();
+  if (action === 'confirm-merge') run(merge);
+  if (action === 'close') close();
+  if (action === 'save') run(save);
   if (action === 'publish') publishTaxonomy();
   if (action === 'check') runCheck();
-  if (action === 'fix-move' || action === 'fix-remove') {
-    fix(action === 'fix-move' ? 'move' : 'gone', Number(e.target.closest('[data-action]').dataset.i));
-  }
+  const fixes = { 'fix-move': 'moved', 'fix-remove': 'gone', 'fix-unknown': 'unknown' };
+  if (fixes[action]) fix(fixes[action], Number(e.target.closest('[data-action]').dataset.i));
   if (action === 'publish-tags') publishTagChanges();
 });
 
@@ -719,6 +772,53 @@ root.addEventListener('keydown', (e) => {
   browser.querySelector(`[data-node="${registry.indexOf(next)}"]`)?.focus();
 });
 
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && selected && !e.target.matches('input, textarea, select')) close();
+});
+
+// The taxonomy may change while the app is open (in the sheet, another tab or Adobe's app). Coming
+// back, show the latest; with unsaved edits, warn now rather than at Save. At most every few
+// seconds, and a redraw only when something changed, so a click in progress isn't lost.
+let lastCheck = 0;
+async function catchUp() {
+  if (!daFetch || busy || conflict || Date.now() - lastCheck < 3000) return;
+  lastCheck = Date.now();
+  try {
+    const [rows, sheet, sheetStatus] = await Promise.all([
+      readSheet(daFetch, site, TAXONOMY),
+      readSheet(daFetch, site, SHEET),
+      sheetState(daFetch, site, TAXONOMY),
+    ]);
+    const text = JSON.stringify(rows);
+    if (busy || (text === snapshot && JSON.stringify(sheet) === JSON.stringify(tagRows)
+      && sheetStatus === state)) return;
+    if (text !== snapshot && (dirty || deletedIds.length)) {
+      conflict = true;
+    } else if (text !== snapshot) {
+      const keep = selected && (isNamespace(selected) ? selected.name : selected.id);
+      snapshot = text;
+      tax = parseTaxonomy(rows);
+      missingIds = countMissing(rows);
+      selected = (keep && (tax.namespaces.find((ns) => ns.name === keep) || tax.byId.get(keep)))
+        || null;
+      confirming = false;
+      mergeInto = null;
+      say('Updated with changes made elsewhere since the app opened (in the taxonomy sheet or another tab).');
+    }
+    tagRows = sheet;
+    used = usage(sheet);
+    state = sheetStatus;
+    render();
+  } catch {
+    // can't tell (offline, say): try again next time
+  }
+}
+window.addEventListener('focus', catchUp);
+document.addEventListener('pointerdown', catchUp);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') catchUp();
+});
+
 window.addEventListener('beforeunload', (e) => {
   if (dirty) e.preventDefault();
 });
@@ -750,7 +850,7 @@ window.addEventListener('beforeunload', (e) => {
     tagRows = sheet;
     used = usage(sheet);
     state = sheetStatus;
-    missingIds = rows.filter((row) => String(row.Tag ?? '').trim() && !String(row.ID ?? '').trim()).length;
+    missingIds = countMissing(rows);
     if (missingIds) say(`${missingIds} tag${missingIds > 1 ? 's don\'t' : ' doesn\'t'} have a fixed ID in the sheet yet. Save to write the IDs in, so renaming or moving tags never breaks pages.`);
     else if (state === 'pending') say('Saved changes to the taxonomy aren\'t live yet. Publish makes them live.');
   } catch (error) {
@@ -758,4 +858,5 @@ window.addEventListener('beforeunload', (e) => {
   }
   render();
   root.removeAttribute('aria-busy');
+  lastCheck = Date.now();
 }());

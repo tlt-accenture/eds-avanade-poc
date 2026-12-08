@@ -235,6 +235,13 @@ export function removeTagRows(rows, ids) {
   });
 }
 
+// tags on pages that aren't in the taxonomy (deleted in Adobe's app, say), each with its pages
+export function unknownTags(rows, known) {
+  const pages = usage(rows);
+  return [...pages.keys()].filter((id) => !known.has(id)).sort()
+    .map((id) => ({ id, urls: [...pages.get(id)].sort() }));
+}
+
 // A page's tags changed elsewhere (a merge, say) while an author had it open: start from the
 // latest, then reapply what the author ticked or unticked since `saved` was read.
 export function rebaseTags(saved, selected, latest) {
