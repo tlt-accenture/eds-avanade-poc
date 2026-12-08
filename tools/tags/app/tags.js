@@ -220,10 +220,16 @@ function renderDelete(node) {
     inside && `This also deletes ${inside > 1 ? `the ${inside} tags` : 'the tag'} inside it.`,
     pages && `It's on ${plural(pages, 'page')}: saving removes it from ${pages > 1 ? 'those pages' : 'that page'} too.`,
   ].filter(Boolean).join(' ');
+  // a tag never saved has nothing to undo
+  const undo = !node.fresh && [
+    ' ',
+    el('strong', {}, 'After you save, this can\'t be undone'),
+    `${pages ? `: adding it back makes ${inside ? 'new tags' : 'a new tag'}, and its pages would need tagging again` : ''}. Until you save, reloading the app brings it back (and drops your other unsaved changes).`,
+  ];
   return el(
     'div',
     { class: 'app-confirm', role: 'alert' },
-    el('p', {}, text),
+    el('p', {}, text, ...(undo || [])),
     el('button', { type: 'button', class: 'app-danger', 'data-action': 'confirm-delete' }, 'Delete'),
     el('button', { type: 'button', 'data-action': 'cancel-delete' }, 'Cancel'),
   );
@@ -251,7 +257,9 @@ function renderCheck() {
         fixButton('fix-remove', i, 'Remove tags', g.done && '✓ Removed'),
       )),
     )
-    : el('p', {}, `All ${check.checked} tagged page${check.checked === 1 ? ' is' : 's are'} still where ${check.checked === 1 ? 'its' : 'their'} tags are.`));
+    : el('p', {}, check.checked === 1
+      ? 'Checked 1 tagged page. It\'s still at its address, so its tags are fine.'
+      : `Checked ${check.checked} tagged pages. All are still at their addresses, so their tags are fine.`));
   return el(
     'div',
     { class: 'app-check' },

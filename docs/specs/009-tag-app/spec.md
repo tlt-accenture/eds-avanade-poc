@@ -96,3 +96,10 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   Tested in EW on `tags-sandbox` (2026-12-08): deleted Archive, which was on `/moved-sixth`; Save
   wrote the taxonomy, then the tags sheet 1.5 seconds later, Publish made both live, and Tags left
   open on the page dropped Archive and kept Events and News.
+- **Delete warns it can't be undone** (2026-12-08, Tracy's ask): the confirmation adds "After you
+  save, this can't be undone", with why when pages use the tag (adding it back makes a new tag, so
+  its pages would need tagging again), and that reloading the app brings it back until Save. Not
+  shown for a tag that was never saved. Check pages' all-clear now reads "Checked 1 tagged page.
+  It's still at its address, so its tags are fine." (was "All 1 tagged page is still where its
+  tags are.").
+  The warning was checked in EW on `tags-sandbox` (2026-12-08).
