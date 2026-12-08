@@ -46,6 +46,7 @@ let mergeTargets = [];
 let mergeInto = null;
 // IDs deleted since the last save: saving removes them from their pages
 let deletedIds = [];
+let scrolledFor;
 
 const say = (text) => { status.textContent = text; };
 const isNamespace = (node) => !node.namespace;
@@ -96,7 +97,7 @@ function renderBrowser() {
     const head = el(
       'div',
       { class: 'app-column-head' },
-      el('p', { class: 'app-column-title' }, help.title),
+      el('p', { class: 'app-column-title', title: help.title }, help.title),
       el('p', { class: 'app-column-text', id: `column-${depth}` }, help.text),
     );
     const list = el('ul', { class: 'app-column', 'aria-label': help.title, 'aria-describedby': `column-${depth}` });
@@ -345,6 +346,11 @@ function render() {
   const focusId = active?.id;
 
   renderBrowser();
+  // a deep tag adds columns past the edge: show the newest when the selection changes
+  if (selected !== scrolledFor) {
+    scrolledFor = selected;
+    browser.scrollLeft = browser.scrollWidth;
+  }
   renderDetails();
 
   if (focusNode && !root.contains(active)) {

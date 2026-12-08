@@ -151,8 +151,10 @@ body {
   border-radius: 4px;
 }
 
+/* columns narrow before the browser scrolls sideways */
 .tags-column {
-  flex: 0 0 200px;
+  flex: 0 1 200px;
+  min-width: 150px;
   margin: 0;
   padding: 4px 0;
   list-style: none;

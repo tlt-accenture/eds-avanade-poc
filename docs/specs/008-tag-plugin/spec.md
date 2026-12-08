@@ -114,3 +114,8 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   Tested in EW on `tags-sandbox` (2026-12-08): with Tags open on `/moved-sixth`, Updates was
   merged into News in another tab; clicking back in Tags removed Updates from the column and ticked
   Events and News, and nothing wrote the old tag back.
+- **Columns fit narrower dialogs** (2026-12-08): columns were a fixed 200px, so a tag three
+  levels down (four columns) was cut at the edge in dialogs under about 1000px. They now narrow to
+  150px first (four fit at 640px and wider), and opening a column scrolls all of it into view (at
+  480px the first columns scroll off to the left). Same fix as the app's columns.
+  Checked in EW on `tags-sandbox` (2026-12-08) in the real Tags dialog: four columns fit.
