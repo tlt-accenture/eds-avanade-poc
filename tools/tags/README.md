@@ -61,7 +61,9 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
   instant.
 - **Delete** asks first, and says how many tags inside it and how many pages use them. **Save**
   then removes them from those pages too (the taxonomy first, so if that part fails, pages keep a
-  tag the plugin flags, and Save stays on to try again). **Publish** publishes both.
+  tag the plugin flags, and Save stays on to try again). **Publish** publishes both. It warns that
+  a saved delete can't be undone (adding the tag back makes a new one); until Save, reloading the app
+  brings it back.
 - **Merge into** another tag, for duplicates like "AI" and "Artificial Intelligence": every page
   with the tag gets the other one instead (once, if it had both), the tags inside it move under the
   other one with their IDs, and the tag is removed. It asks first, needs no unsaved changes, and
