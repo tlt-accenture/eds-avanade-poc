@@ -3,7 +3,7 @@ import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, index, serializeTaxonomy, uniqueId, nameProblem, descendants, label, usage,
   pagesFor, pageLabel, pageUrl, pagePath, splitTags, writeTags, moveTags, recordPage, forgetPage,
-  PAGE_ID,
+  PAGE_ID, mergeTagRows,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, sheetState, publish, pageInfo, listPages, eachLimited,
@@ -42,6 +42,8 @@ let moveTargets = [];
 let tagRows = [];
 let check = null;
 let tagsPending = false;
+let mergeTargets = [];
+let mergeInto = null;
 
 const say = (text) => { status.textContent = text; };
 const isNamespace = (node) => !node.namespace;
@@ -164,6 +166,48 @@ function renderMove(node) {
   );
 }
 
+// merging: pages tagged with this tag get the other one instead, and this tag goes
+function renderMerge(node) {
+  const blocked = new Set([node, ...descendants(node)]);
+  mergeTargets = tax.tags.filter((target) => !blocked.has(target) && !target.fresh);
+  if (!mergeTargets.length) return '';
+  const many = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  if (mergeInto) {
+    const pages = [...(used.get(node.id) || [])];
+    const both = pages.filter((url) => used.get(mergeInto.id)?.has(url)).length;
+    const inside = node.children.length;
+    const text = [
+      `Merge ${node.name} into ${mergeInto.name}?`,
+      pages.length
+        ? `${many(pages.length, 'page')} tagged ${node.name} will be tagged ${mergeInto.name} instead${both ? ` (${both} already ${both > 1 ? 'have' : 'has'} both)` : ''}.`
+        : `No pages are tagged ${node.name}.`,
+      inside === 1 && `The tag inside ${node.name} (${node.children[0].name}) moves under ${mergeInto.name}, keeping its ID.`,
+      inside > 1 && `The ${inside} tags inside ${node.name} move under ${mergeInto.name}, keeping their IDs.`,
+      `Then ${node.name} is removed. This can't be undone.`,
+    ].filter(Boolean).join(' ');
+    return el(
+      'div',
+      { class: 'app-confirm', role: 'alert' },
+      el('p', {}, text),
+      el('button', { type: 'button', class: 'app-danger', 'data-action': 'confirm-merge' }, 'Merge'),
+      el('button', { type: 'button', 'data-action': 'cancel-merge' }, 'Cancel'),
+    );
+  }
+  const picker = el('select', { id: 'merge-into' }, ...mergeTargets.map((target, i) => el(
+    'option',
+    { value: i },
+    `${target.namespace.name} › ${label(target)}`,
+  )));
+  return el(
+    'div',
+    { class: 'app-move' },
+    el('label', { for: 'merge-into' }, 'Merge into'),
+    picker,
+    el('button', { type: 'button', 'data-action': 'merge' }, 'Merge…'),
+    el('p', { class: 'app-hint' }, `For duplicates, like "AI" and "Artificial Intelligence": pages tagged ${node.name} get the other tag instead, and ${node.name} is removed.`),
+  );
+}
+
 function renderDelete(node) {
   if (!confirming) return el('button', { type: 'button', class: 'app-danger', 'data-action': 'delete' }, `Delete ${node.name}`);
   const inside = descendants(node).length;
@@ -273,13 +317,14 @@ function renderDetails() {
     ) : '',
     renderPages(node),
     tag ? renderMove(node) : '',
+    tag ? renderMerge(node) : '',
     renderDelete(node),
   );
 }
 
 function buttons() {
   saveBtn.disabled = !daFetch || conflict || Boolean(problem) || !(dirty || missingIds);
-  publishBtn.disabled = !daFetch || dirty || state !== 'pending';
+  publishBtn.disabled = !daFetch || dirty || !(state === 'pending' || tagsPending);
 }
 
 function render() {
@@ -316,6 +361,7 @@ function changed() {
 function select(node) {
   selected = node;
   confirming = false;
+  mergeInto = null;
   problem = '';
   render();
 }
@@ -411,12 +457,63 @@ async function save() {
   render();
 }
 
+// merging tags: pages first, then the taxonomy, so a failure halfway leaves pages on a tag that
+// still exists rather than one that's gone
+// a tag inside the one being merged can't land next to a tag with the same name
+function mergeClash(from, into) {
+  const clash = from.children.map((child) => nameProblem(child.name, into.children)).find(Boolean);
+  return clash ? `Can't merge yet: a tag inside ${from.name} would clash under ${into.name}. ${clash} Rename one of them first.` : '';
+}
+
+async function merge() {
+  const from = selected;
+  const into = mergeInto;
+  const clash = mergeClash(from, into);
+  if (clash) {
+    say(clash);
+    return;
+  }
+  say('Merging…');
+  try {
+    if (JSON.stringify(await readSheet(daFetch, site, TAXONOMY)) !== snapshot) {
+      conflict = true;
+      say('');
+      render();
+      return;
+    }
+    const rows = await readSheet(daFetch, site, SHEET);
+    const merged = mergeTagRows(rows, from.id, into.id);
+    const retagged = merged.filter((row, i) => row !== rows[i]).length;
+    if (retagged) {
+      await writeSheet(daFetch, site, SHEET, merged);
+      tagsPending = true;
+    }
+    tagRows = merged;
+    used = usage(merged);
+
+    siblingsOf(from).splice(siblingsOf(from).indexOf(from), 1);
+    into.children.push(...from.children);
+    tax = index(tax.namespaces);
+    await writeSheet(daFetch, site, TAXONOMY, serializeTaxonomy(tax.namespaces));
+    snapshot = JSON.stringify(await readSheet(daFetch, site, TAXONOMY));
+    state = 'pending';
+    selected = into;
+    mergeInto = null;
+    say(`Merged ${from.name} into ${into.name}${retagged ? `: ${retagged} page${retagged > 1 ? 's' : ''} retagged` : ''}. Click Publish to make it live on the site.`);
+  } catch (error) {
+    say(error.message);
+  }
+  render();
+}
+
 async function publishTaxonomy() {
   publishBtn.disabled = true;
   say('Publishing…');
   try {
-    await publish(daFetch, site, TAXONOMY);
+    if (state === 'pending') await publish(daFetch, site, TAXONOMY);
+    if (tagsPending) await publish(daFetch, site, SHEET);
     state = 'live';
+    tagsPending = false;
     say('Published.');
   } catch (error) {
     say(error.message);
@@ -524,6 +621,26 @@ root.addEventListener('click', (e) => {
     $(confirming ? '[data-action="confirm-delete"]' : '[data-action="delete"]')?.focus();
   }
   if (action === 'confirm-delete') remove();
+  if (action === 'merge') {
+    const into = mergeTargets[Number($('#merge-into').value)];
+    const clash = into && mergeClash(selected, into);
+    if (dirty) {
+      say('Save your other changes first, then merge.');
+    } else if (clash) {
+      say(clash);
+    } else {
+      mergeInto = into;
+      say('');
+      render();
+      $('[data-action="confirm-merge"]')?.focus();
+    }
+  }
+  if (action === 'cancel-merge') {
+    mergeInto = null;
+    render();
+    $('[data-action="merge"]')?.focus();
+  }
+  if (action === 'confirm-merge') merge();
   if (action === 'save') save();
   if (action === 'publish') publishTaxonomy();
   if (action === 'check') runCheck();

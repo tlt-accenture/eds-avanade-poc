@@ -2,7 +2,7 @@ import { expect } from '@esm-bundle/chai';
 import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
   index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
-  pagePath, moveTags, movedFrom, recordPage, forgetPage,
+  pagePath, moveTags, movedFrom, recordPage, forgetPage, mergeTagRows, rebaseTags,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -219,5 +219,38 @@ describe('moved pages', () => {
       { URL: '/other', Tags: 'sandbox:topic' },
     ]);
     expect(moveTags([{ URL: '/a', Tags: 'x' }], '/a', '/b')).to.deep.equal([{ URL: '/b', Tags: 'x' }]);
+  });
+});
+
+describe('merging tags', () => {
+  it('retags pages with the tag merged into, once', () => {
+    const rows = [
+      { URL: '/a', Tags: 'avanade:industry/retail' },
+      { URL: '/b', Tags: 'avanade:industry/healthcare, avanade:industry/retail' },
+      { URL: '/c', Tags: 'avanade:service, avanade:industry/retail, avanade:industry/healthcare' },
+      { URL: '/d', Tags: 'avanade:service', Template: 'article' },
+    ];
+    const merged = mergeTagRows(rows, 'avanade:industry/retail', 'avanade:industry/healthcare');
+    expect(merged.map((r) => r.Tags)).to.deep.equal([
+      'avanade:industry/healthcare',
+      'avanade:industry/healthcare',
+      'avanade:service, avanade:industry/healthcare',
+      'avanade:service',
+    ]);
+    expect(merged[3]).to.equal(rows[3]);
+    expect(merged[3].Template).to.equal('article');
+  });
+});
+
+describe('catching up with tags changed elsewhere', () => {
+  const [news, events, press, x] = ['t:news', 't:events', 't:press', 't:x'];
+
+  it('takes the latest tags when the author changed nothing', () => {
+    expect(rebaseTags([events, press], [events, press], [events, news]))
+      .to.deep.equal([events, news]);
+  });
+
+  it('keeps what the author ticked and unticked meanwhile', () => {
+    expect(rebaseTags([events, press], [press, x], [events, news])).to.deep.equal([news, x]);
   });
 });
