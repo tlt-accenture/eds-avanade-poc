@@ -55,15 +55,17 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
 ### App
 
 - **Edit:** add namespaces and tags, rename them, describe them, move a tag under another one, and
-  delete. Names can't repeat among siblings or contain `:` `/` `,`.
+  delete. Names can't repeat among siblings or contain `:` `/` `,`. **Undo** (or Ctrl+Z / ⌘Z outside
+  a text field) takes back the last unsaved change, one at a time; typing in one field is one
+  change. Saving clears it.
 - **Where a tag is used:** each tag shows its page count. Selecting one lists its pages, linked to
   the editor, with an option to include the tags under it. This reads the tags sheet, so it's
   instant.
 - **Delete** asks first, and says how many tags inside it and how many pages use them. **Save**
   then removes them from those pages too (the taxonomy first, so if that part fails, pages keep a
   tag the plugin flags, and Save stays on to try again). **Publish** publishes both. It warns that
-  a saved delete can't be undone (adding the tag back makes a new one); until Save, reloading the app
-  brings it back.
+  a saved delete can't be undone (adding the tag back makes a new one); until Save, Undo brings it
+  back.
 - **Merge into** another tag, for duplicates like "AI" and "Artificial Intelligence": every page
   with the tag gets the other one instead (once, if it had both), the tags inside it move under the
   other one with their IDs, and the tag is removed. It asks first, needs no unsaved changes, and

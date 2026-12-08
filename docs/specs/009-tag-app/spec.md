@@ -136,3 +136,14 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   skips while Save or Merge is writing, so its own write isn't taken for someone else's.
   Tested in EW on `tags-sandbox` (2026-12-08): with the app open, Legacy's row was deleted from
   the taxonomy sheet in another tab; clicking back in the app removed it from the Topic column.
+- **Undo** (2026-12-08): an **Undo** button next to Save, and Ctrl+Z / ⌘Z outside a text field
+  (inside one, the browser's own text undo applies). It takes back the last unsaved change, one at
+  a time: add, rename, description, move and delete; typing in one field of one tag is one step.
+  Each edit first notes a copy of the taxonomy, the pending deletes and the selection; Undo puts
+  them back and says what it undid, and the button's hover says what it would undo next. Saving,
+  merging or catching up with an outside change clears the steps, since those can't be undone.
+  Delete's warning now says "Until you save, Undo brings it back" instead of suggesting a reload.
+  Not covered: undoing a saved change (bringing back a deleted tag with its pages) needs its own
+  design.
+  Tested in EW on `tags-sandbox` (2026-12-08): renamed News, described it, moved it under Events
+  and deleted Events, then undid each step (one with Ctrl+Z) back to the start, with nothing saved.
