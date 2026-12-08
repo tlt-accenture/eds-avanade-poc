@@ -184,6 +184,8 @@ function open(depth, index) {
   const columns = [taxonomy.namespaces, ...trail.map((node) => node.children)];
   trail = [...trail.slice(0, depth), columns[depth][index]];
   render();
+  // the new column may be past the edge: show all of it
+  browser.scrollLeft = browser.scrollWidth;
   focusIn(depth + 1);
 }
 

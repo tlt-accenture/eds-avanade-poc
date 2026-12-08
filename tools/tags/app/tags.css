@@ -118,11 +118,11 @@ textarea {
 }
 
 /* columns share one grid (heading, list, add button), so headings of different lengths still
-   line up the lists */
+   line up the lists; they narrow before the browser scrolls sideways */
 .app-browser {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 210px;
+  grid-auto-columns: minmax(150px, 210px);
   grid-template-rows: auto 1fr auto;
   min-height: 360px;
   overflow-x: auto;
@@ -133,7 +133,11 @@ textarea {
 .app-column-wrap {
   grid-row: span 3;
   display: grid;
+
+  /* as narrow as its column: long headings are cut with "…" instead of widening it */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: subgrid;
+  min-width: 0;
   border-inline-end: 1px solid var(--app-line);
 }
 

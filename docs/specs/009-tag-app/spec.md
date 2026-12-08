@@ -103,3 +103,9 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   It's still at its address, so its tags are fine." (was "All 1 tagged page is still where its
   tags are.").
   The warning was checked in EW on `tags-sandbox` (2026-12-08).
+- **Columns fit laptop screens** (2026-12-08): columns were a fixed 210px, so a tag three levels
+  down made five columns that ran past the edge at 1280px, with nothing scrolling to them. They now
+  narrow to 150px first (five fit at 1280px and wider), headings are cut with "…" (full text on
+  hover) instead of widening a column, and when the selection changes the newest column scrolls
+  into view, like AEM's column view (at 1024px the first column scrolls off to the left).
+  Checked in EW on `tags-sandbox` (2026-12-08) with a tag three levels down: the columns fit.
