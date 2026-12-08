@@ -2,7 +2,7 @@
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, label, search, pageUrl, pageName, pagePath, readTags, writeTags, movedFrom,
-  recordPage,
+  recordPage, rebaseTags,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, readPage, pageInfo, findPage, sheetState, publish,
@@ -30,6 +30,9 @@ let site;
 let daFetch;
 let url;
 let saved = [];
+// this page's tags as last read (a moved page's, at its old address), and the taxonomy as read
+let base = [];
+let taxonomyText = '';
 let state = 'none';
 let pageHasTagsRow = false;
 let pageId = '';
@@ -214,6 +217,58 @@ function checkStillHere() {
   return checking;
 }
 
+// the same place in the columns after the taxonomy is re-read, as far as it still exists
+function retrail(old) {
+  const next = [];
+  old.every((node, depth) => {
+    const nodes = depth ? next[depth - 1].children : taxonomy.namespaces;
+    const match = nodes.find((n) => (depth ? n.id === node.id : n.name === node.name));
+    if (match) next.push(match);
+    return match;
+  });
+  return next;
+}
+
+// The Tags app or another tab may have changed the taxonomy or this page's tags since Tags opened
+// (merged a tag, say). Catch up, keeping the author's unsaved ticks, so Save can't put back what
+// was changed. Resolves to the tags sheet's rows and whether anything changed.
+let refreshing;
+function refresh() {
+  refreshing ??= (async () => {
+    try {
+      const [taxonomyRows, rows, sheet] = await Promise.all([
+        readSheet(daFetch, site, TAXONOMY),
+        readSheet(daFetch, site, SHEET),
+        sheetState(daFetch, site, SHEET),
+      ]);
+      const text = JSON.stringify(taxonomyRows);
+      const latest = readTags(rows, moved || url);
+      const before = [...selected];
+      const next = rebaseTags(base, before, latest);
+      const changed = text !== taxonomyText
+        || next.length !== before.length || next.some((id) => !before.includes(id));
+      if (text !== taxonomyText) {
+        taxonomyText = text;
+        taxonomy = parseTaxonomy(taxonomyRows);
+        trail = retrail(trail);
+      }
+      selected.clear();
+      next.forEach((id) => selected.add(id));
+      base = latest;
+      if (!moved) saved = latest;
+      // redraw only when needed: replacing the lists mid-click would lose the click
+      const redraw = changed || sheet !== state;
+      state = sheet;
+      if (changed) say('Updated with changes made in the Tags app or another tab since Tags opened.');
+      if (redraw) render();
+      return { rows, changed };
+    } finally {
+      refreshing = undefined;
+    }
+  })();
+  return refreshing;
+}
+
 async function save() {
   saveBtn.disabled = true;
   say('Saving…');
@@ -225,7 +280,7 @@ async function save() {
   try {
     // re-read first, so tags another author saved for another page in the meantime survive;
     // a moved page's tags leave its old address
-    const rows = await readSheet(daFetch, site, SHEET);
+    const { rows, changed: caughtUp } = await refresh();
     const next = writeTags(rows, url, [...selected]);
     await writeSheet(daFetch, site, SHEET, moved ? writeTags(next, moved, []) : next);
     // remember which page is at this address, so its tags can follow it if it moves
@@ -238,8 +293,9 @@ async function save() {
     const from = moved;
     moved = '';
     saved = [...selected];
+    base = saved;
     state = 'pending';
-    say(`Saved${from ? `, and moved this page's tags from ${from}` : ''}. Not live yet: click Publish tags to show them on the site.`);
+    say(`Saved${from ? `, and moved this page's tags from ${from}` : ''}. ${caughtUp ? 'Tags changed elsewhere since Tags opened were kept too. ' : ''}Not live yet: click Publish tags to show them on the site.`);
   } catch (error) {
     say(error.message);
   }
@@ -275,8 +331,15 @@ root.addEventListener('click', (e) => {
 input.addEventListener('input', render);
 
 // coming back to the plugin: its window gets focus, its tab shows again, or the author clicks in
-// it (a click doesn't refocus a plugin that kept focus while the author was elsewhere)
-const recheck = () => { if (daFetch && !stale) checkStillHere(); };
+// it (a click doesn't refocus a plugin that kept focus while the author was elsewhere). At most
+// every few seconds, so ticking several tags doesn't re-read everything each time.
+let lastCheck = 0;
+const recheck = () => {
+  if (!daFetch || stale || Date.now() - lastCheck < 3000) return;
+  lastCheck = Date.now();
+  checkStillHere();
+  refresh().catch(() => {});
+};
 window.addEventListener('focus', recheck);
 document.addEventListener('pointerdown', recheck);
 document.addEventListener('visibilitychange', () => {
@@ -344,7 +407,9 @@ function hasTagsRow(html) {
       readSheet(daFetch, site, PAGES),
     ]);
     taxonomy = parseTaxonomy(taxonomyRows);
+    taxonomyText = JSON.stringify(taxonomyRows);
     saved = readTags(rows, url);
+    base = saved;
     saved.forEach((id) => selected.add(id));
     state = sheet;
     pageId = page.id;
@@ -356,6 +421,7 @@ function hasTagsRow(html) {
     const oldTags = from ? readTags(rows, from) : [];
     if (oldTags.length && !(await pageInfo(daFetch, site, pagePath(from))).exists) {
       moved = from;
+      base = oldTags;
       oldTags.forEach((id) => selected.add(id));
     }
     if (taxonomy.namespaces.length === 1) trail = [taxonomy.namespaces[0]];
@@ -366,5 +432,6 @@ function hasTagsRow(html) {
   }
   render();
   root.removeAttribute('aria-busy');
+  lastCheck = Date.now();
   input.focus();
 }());

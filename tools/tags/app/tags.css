@@ -325,7 +325,8 @@ textarea {
   gap: 6px;
   margin-top: 10px;
 
-  label {
+  label,
+  .app-hint {
     grid-column: 1 / -1;
   }
 }

@@ -216,3 +216,20 @@ export function recordPage(pages, url, id) {
 }
 
 export const forgetPage = (pages, url) => pages.filter((row) => row.URL !== url);
+
+// merging a tag into another: every page with `from` gets `to` instead (once, if it had both)
+export function mergeTagRows(rows, from, to) {
+  return rows.map((row) => {
+    const ids = splitTags(row.Tags);
+    if (!ids.includes(from)) return row;
+    return { ...row, Tags: [...new Set(ids.map((id) => (id === from ? to : id)))].join(', ') };
+  });
+}
+
+// A page's tags changed elsewhere (a merge, say) while an author had it open: start from the
+// latest, then reapply what the author ticked or unticked since `saved` was read.
+export function rebaseTags(saved, selected, latest) {
+  const added = selected.filter((id) => !saved.includes(id));
+  const removed = saved.filter((id) => !selected.includes(id));
+  return [...new Set([...latest, ...added])].filter((id) => !removed.includes(id));
+}

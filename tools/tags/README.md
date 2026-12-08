@@ -43,6 +43,10 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
 - **A moved page:** opened at its new address, the plugin recognizes it by its ID, ticks its old
   tags and says where it used to be. **Save tags** moves the tags to the new address. Save also notes
   each page's ID in the helper sheet.
+- **Changes made elsewhere while Tags is open** (a tag merged, renamed or deleted in the app, say):
+  before each Save, and whenever the author comes back to it, the plugin re-reads the taxonomy and
+  the page's tags and shows the latest, keeping ticks the author hasn't saved. Without this, a merged
+  tag would still show, and Save would put it back on the page.
 - **A page that moves while Tags is open** (renamed in another tab, say): the editor tab, and so the
   plugin, still has the old address, and the editor never tells a plugin it changed. Before each
   Save, and whenever the author comes back to it, the plugin checks the page is still there; if
@@ -57,6 +61,11 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
   instant.
 - **Delete** asks first, and says how many tags inside it and how many pages it takes with it.
   Pages keep the tag; the plugin flags it as no longer in the taxonomy.
+- **Merge into** another tag, for duplicates like "AI" and "Artificial Intelligence": every page
+  with the tag gets the other one instead (once, if it had both), the tags inside it move under the
+  other one with their IDs, and the tag is removed. It asks first, needs no unsaved changes, and
+  refuses if a tag inside would clash by name. Pages are retagged before the taxonomy is saved, so a
+  failure halfway leaves them on a tag that still exists. **Publish** then publishes both.
 - **Save** stops if the taxonomy changed since the app opened (in Adobe's app, say), so nobody's
   edits are overwritten. **Publish** makes the saved taxonomy live for the site.
 - **Check pages** (with nothing selected) checks every tagged page. Pages that moved are found by
