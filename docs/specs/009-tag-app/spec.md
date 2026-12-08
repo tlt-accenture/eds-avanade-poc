@@ -79,3 +79,11 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   Tested in EW on `tags-sandbox` (2026-12-07): `/moved-fifth` renamed to `/moved-sixth` without
   opening Tags; Check pages listed the move, Move tags and Publish tag changes updated the live tags
   sheet, and it recorded the home page's ID, which predates the helper sheet.
+- **Merge into** (2026-12-08): for duplicates. Pages with the merged tag get the other one instead
+  (once, if they had both), its child tags move under the other one keeping their IDs, and it's
+  removed from the taxonomy. A confirmation names the pages and tags affected; it needs no unsaved
+  changes, refuses before confirming if a child would clash by name, and checks nobody changed the
+  taxonomy. The tags sheet is written first, then the taxonomy, so a failure halfway leaves pages
+  on a tag that still exists. The header's Publish then publishes the taxonomy and the tags sheet.
+  Tested in EW on `tags-sandbox` (2026-12-08): merged Press, then Updates, into News. Pages were
+  retagged once, the tags sheet was written a second before the taxonomy, and Publish made both live.

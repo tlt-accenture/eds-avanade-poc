@@ -104,3 +104,13 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
 - Tested in EW on `tags-sandbox`: tagged `/moved-test`, renamed it to `/moved-again`, `/moved-third`
   and `/moved-fourth` (once under an open Tags), followed the link to `/moved-fifth` and saved; the
   tags sheet moved the row and left nothing at the old addresses.
+- **Catches up with changes made elsewhere** (2026-12-08): found testing Merge on `tags-sandbox`.
+  The plugin read the taxonomy and the page's tags once, so with Tags open, a tag merged in the app
+  still showed, and Save would have written the old tag back. Before every Save, and on coming back
+  to the plugin (at most every 3 seconds), it re-reads the taxonomy, the tags sheet and its publish
+  state. It starts from the page's latest tags and reapplies what the author ticked or unticked
+  since the last read (`rebaseTags`), keeps the open columns where it can, and says it updated. It
+  redraws only when something changed, so a click in progress isn't lost.
+  Tested in EW on `tags-sandbox` (2026-12-08): with Tags open on `/moved-sixth`, Updates was
+  merged into News in another tab; clicking back in Tags removed Updates from the column and ticked
+  Events and News, and nothing wrote the old tag back.
