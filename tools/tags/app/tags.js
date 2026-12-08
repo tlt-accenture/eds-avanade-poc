@@ -21,6 +21,7 @@ const browser = $('.app-browser');
 const details = $('.app-details');
 const status = $('.app-status');
 const warning = $('.app-warning');
+const undoBtn = $('[data-action="undo"]');
 const saveBtn = $('[data-action="save"]');
 const publishBtn = $('[data-action="publish"]');
 
@@ -47,6 +48,15 @@ let mergeInto = null;
 // IDs deleted since the last save: saving removes them from their pages
 let deletedIds = [];
 let scrolledFor;
+// Undo, for changes not saved yet: each edit first notes how things were. Typing in one field of
+// one tag is one edit until the author moves on.
+let undoSteps = [];
+let typing = null;
+const cloneTree = (nodes) => nodes.map(({
+  name, description, id, fresh, extra, children,
+}) => ({
+  name, description, id, fresh, extra: { ...extra }, children: cloneTree(children),
+}));
 // while Save or Merge writes the taxonomy, catching up would take our write for someone else's
 let busy = false;
 const run = async (fn) => {
@@ -233,15 +243,15 @@ function renderDelete(node) {
     pages && `It's on ${plural(pages, 'page')}: saving removes it from ${pages > 1 ? 'those pages' : 'that page'} too.`,
   ].filter(Boolean).join(' ');
   // a tag never saved has nothing to undo
-  const undo = !node.fresh && [
+  const lasting = !node.fresh && [
     ' ',
     el('strong', {}, 'After you save, this can\'t be undone'),
-    `${pages ? `: adding it back makes ${inside ? 'new tags' : 'a new tag'}, and its pages would need tagging again` : ''}. Until you save, reloading the app brings it back (and drops your other unsaved changes).`,
+    `${pages ? `: adding it back makes ${inside ? 'new tags' : 'a new tag'}, and its pages would need tagging again` : ''}. Until you save, Undo brings it back.`,
   ];
   return el(
     'div',
     { class: 'app-confirm', role: 'alert' },
-    el('p', {}, text, ...(undo || [])),
+    el('p', {}, text, ...(lasting || [])),
     el('button', { type: 'button', class: 'app-danger', 'data-action': 'confirm-delete' }, 'Delete'),
     el('button', { type: 'button', 'data-action': 'cancel-delete' }, 'Cancel'),
   );
@@ -364,6 +374,8 @@ function renderDetails() {
 }
 
 function buttons() {
+  undoBtn.disabled = !undoSteps.length || busy;
+  undoBtn.title = undoSteps.length ? `Undo: ${undoSteps.at(-1).label} (Ctrl+Z or ⌘Z)` : 'Nothing to undo since the last save';
   saveBtn.disabled = !daFetch || conflict || Boolean(problem)
     || !(dirty || missingIds || deletedIds.length);
   publishBtn.disabled = !daFetch || dirty || !(state === 'pending' || tagsPending);
@@ -405,7 +417,40 @@ function changed() {
   render();
 }
 
+function remember(what) {
+  say('');
+  undoSteps.push({
+    label: what,
+    namespaces: cloneTree(tax.namespaces),
+    deletedIds: [...deletedIds],
+    dirty,
+    selected: selected ? trailOf(selected).map((n) => n.name) : [],
+  });
+}
+
+function undo() {
+  const step = undoSteps.pop();
+  if (!step) return;
+  ({ deletedIds, dirty } = step);
+  tax = index(step.namespaces);
+  // the same selection as before that edit, by its names then
+  let nodes = tax.namespaces;
+  selected = null;
+  step.selected.every((name) => {
+    const node = nodes.find((n) => n.name === name);
+    if (node) [selected, nodes] = [node, node.children];
+    return node;
+  });
+  typing = null;
+  confirming = false;
+  mergeInto = null;
+  problem = '';
+  render();
+  say(`Undid: ${step.label}.`);
+}
+
 function select(node) {
+  typing = null;
   selected = node;
   confirming = false;
   mergeInto = null;
@@ -420,6 +465,8 @@ function add(depth) {
   const names = new Set(list.map((s) => s.name.toLowerCase()));
   let name = base;
   for (let n = 2; names.has(name.toLowerCase()); n += 1) name = `${base} ${n}`;
+  remember(`add ${name}`);
+  typing = null;
   const node = {
     name, description: '', children: [], extra: {}, fresh: true,
   };
@@ -441,6 +488,10 @@ function rename(input) {
   if (problem) input.setAttribute('aria-invalid', 'true');
   else input.removeAttribute('aria-invalid');
   if (!problem && input.value.trim() !== selected.name) {
+    if (typing?.field !== 'name' || typing.node !== selected) {
+      remember(`rename ${selected.name}`);
+      typing = { field: 'name', node: selected };
+    }
     selected.name = input.value.trim();
     dirty = true;
     tax = index(tax.namespaces);
@@ -458,6 +509,8 @@ function move() {
     say(`Can't move it there: ${clash}`);
     return;
   }
+  remember(`move ${selected.name}`);
+  typing = null;
   siblingsOf(selected).splice(siblingsOf(selected).indexOf(selected), 1);
   target.children.push(selected);
   changed();
@@ -467,6 +520,8 @@ function move() {
 function remove() {
   const node = selected;
   const pages = pagesOf(node, true).length;
+  remember(`delete ${node.name}`);
+  typing = null;
   deletedIds.push(...[node, ...descendants(node)].map((tag) => tag.id).filter(Boolean));
   siblingsOf(node).splice(siblingsOf(node).indexOf(node), 1);
   selected = node.parent || null;
@@ -514,6 +569,8 @@ async function save() {
     await writeSheet(daFetch, site, TAXONOMY, serializeTaxonomy(tax.namespaces));
     snapshot = JSON.stringify(await readSheet(daFetch, site, TAXONOMY));
     dirty = false;
+    undoSteps = [];
+    typing = null;
     missingIds = 0;
     state = 'pending';
     tax = index(tax.namespaces);
@@ -567,6 +624,7 @@ async function merge() {
     state = 'pending';
     selected = into;
     mergeInto = null;
+    undoSteps = [];
     say(`Merged ${from.name} into ${into.name}${retagged ? `: ${retagged} page${retagged > 1 ? 's' : ''} retagged` : ''}. Click Publish to make it live on the site.`);
   } catch (error) {
     say(error.message);
@@ -733,6 +791,7 @@ root.addEventListener('click', (e) => {
   }
   if (action === 'confirm-merge') run(merge);
   if (action === 'close') close();
+  if (action === 'undo') undo();
   if (action === 'save') run(save);
   if (action === 'publish') publishTaxonomy();
   if (action === 'check') runCheck();
@@ -750,6 +809,10 @@ root.addEventListener('change', (e) => {
 root.addEventListener('input', (e) => {
   if (e.target.id === 'name') rename(e.target);
   if (e.target.id !== 'description') return;
+  if (typing?.field !== 'description' || typing.node !== selected) {
+    remember(`change the description of ${selected.name}`);
+    typing = { field: 'description', node: selected };
+  }
   selected.description = e.target.value;
   dirty = true;
   buttons();
@@ -773,7 +836,12 @@ root.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && selected && !e.target.matches('input, textarea, select')) close();
+  if (e.target.matches('input, textarea, select')) return;
+  if (e.key === 'Escape' && selected) close();
+  if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey && undoSteps.length && !busy) {
+    e.preventDefault();
+    undo();
+  }
 });
 
 // The taxonomy may change while the app is open (in the sheet, another tab or Adobe's app). Coming
@@ -797,6 +865,7 @@ async function catchUp() {
     } else if (text !== snapshot) {
       const keep = selected && (isNamespace(selected) ? selected.name : selected.id);
       snapshot = text;
+      undoSteps = [];
       tax = parseTaxonomy(rows);
       missingIds = countMissing(rows);
       selected = (keep && (tax.namespaces.find((ns) => ns.name === keep) || tax.byId.get(keep)))
