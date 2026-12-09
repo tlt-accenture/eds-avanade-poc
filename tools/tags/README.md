@@ -16,22 +16,26 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
 
 ## How it works
 
-- **Taxonomy:** `/taxonomy.json`, in the columns Adobe's Tags app writes (Namespace / Category /
-  Tag / Description) plus an **ID** column. Columns a site adds are kept. Adobe's app can still
-  open and edit it.
+Three sheets, kept together in a `/tagging/` folder in EW (each can be moved; see Settings):
+
+- **Taxonomy:** `/tagging/taxonomy.json`, in the columns Adobe's Tags app writes (Namespace /
+  Category / Tag / Description) plus an **ID** column. Columns a site adds are kept. Adobe's app can
+  still open and edit it, when pointed at this location.
 - **IDs, not names:** pages store each tag's ID, e.g. `avanade:industry/healthcare`. The app writes
   every tag's ID into the sheet when it saves, and a new tag gets its ID from its name at its first
   save. After that the ID never changes, so renaming or moving a tag doesn't break pages. Until the
   app has saved once, IDs are built from the names (and tags added in Adobe's app have none).
-- **Where tags are saved:** a bulk metadata sheet, `/metadata-tags.json`, with one row per page
-  (`URL`, `Tags`). Edge Delivery writes those tags into each page's head as `article:tag`, the same
-  as a `Tags` row in a page's Metadata table would, and the query index can collect them. The head
-  shows the IDs, not the names (`avanade:industry/healthcare`), which suits features that match tags,
-  such as related content. Showing names to search engines instead is an open decision.
+- **Where tags are saved:** a bulk metadata sheet, `/tagging/metadata-tags.json`, with one row per
+  page (`URL`, `Tags`). Edge Delivery writes those tags into each page's head as `article:tag`, the
+  same as a `Tags` row in a page's Metadata table would, and the query index can collect them. The
+  head shows the IDs, not the names (`avanade:industry/healthcare`): IDs survive renames and suit
+  features that match tags, such as related content, and anything that shows tags to visitors looks
+  the names up in the taxonomy. If a site search or analytics tool needs names, a second column of
+  names can be added later without changing the IDs.
 - **Moved pages keep their tags:** every page in EW has an ID that stays the same when the page is
-  moved or renamed (a copy gets a new one). A private helper sheet, `/tags-pages.json` (`URL`,
-  `Page ID`), notes which page is at which address. It's never published, because every column of
-  the tags sheet would end up in pages' heads.
+  moved or renamed (a copy gets a new one). A private helper sheet, `/tagging/tags-pages.json`
+  (`URL`, `Page ID`), notes which page is at which address. It's never published, because every
+  column of the tags sheet would end up in pages' heads.
 
 ### Plugin
 
@@ -100,14 +104,14 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
    Then open EW in a fresh tab, or a private window. The editor keeps the library list in memory
    while a tab is open, so clearing cached files or refreshing may not show the new entry.
 
-3. Create the taxonomy in the app (or open an existing `/taxonomy.json`) and **Save**, so every tag
-   gets its fixed ID.
+3. Create the taxonomy in the app and **Save** (the app creates `/tagging/taxonomy.json`), so every
+   tag gets its fixed ID.
 4. Ask a site admin to add the tags sheet to the site's bulk metadata, keeping `/metadata.json`
    first ([Additional metadata](https://www.aem.live/docs/bulk-metadata)):
 
    ```
    POST https://admin.hlx.page/config/{org}/sites/{site}/metadata.json
-   { "source": ["/metadata.json", "/metadata-tags.json"] }
+   { "source": ["/metadata.json", "/tagging/metadata-tags.json"] }
    ```
 
    Until then, tags save and the plugin works, but they don't reach the published pages.
@@ -126,9 +130,10 @@ Add these to the app's or the library row's `path` when a site keeps its sheets 
 
 | Parameter | Default |
 |---|---|
-| `taxonomy` | `/taxonomy.json` |
-| `sheet` | `/metadata-tags.json` |
-| `pages` | `/tags-pages.json` (the private helper sheet; don't add it to bulk metadata) |
+| `taxonomy` | `/tagging/taxonomy.json` |
+| `sheet` | `/tagging/metadata-tags.json` |
+| `pages` | `/tagging/tags-pages.json` (the private helper sheet; don't add it to bulk metadata) |
 | `org`, `site` | the site EW opened the app for (app only) |
 
-For example `…/tags.html?taxonomy=/config/taxonomy.json`.
+For example `…/tags.html?taxonomy=/taxonomy.json` for a site that keeps its taxonomy in the root, as
+Adobe's Tags app does.
