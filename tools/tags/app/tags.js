@@ -11,9 +11,9 @@ import {
 
 // where the sheets live, and which site, overridable from the app's path
 const params = new URLSearchParams(window.location.search);
-const TAXONOMY = params.get('taxonomy') || '/taxonomy.json';
-const SHEET = params.get('sheet') || '/metadata-tags.json';
-const PAGES = params.get('pages') || '/tags-pages.json';
+const TAXONOMY = params.get('taxonomy') || '/tagging/taxonomy.json';
+const SHEET = params.get('sheet') || '/tagging/metadata-tags.json';
+const PAGES = params.get('pages') || '/tagging/tags-pages.json';
 
 const root = document.querySelector('.app');
 const $ = (selector) => root.querySelector(selector);

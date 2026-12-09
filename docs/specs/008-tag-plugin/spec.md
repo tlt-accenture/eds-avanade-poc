@@ -119,3 +119,13 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   150px first (four fit at 640px and wider), and opening a column scrolls all of it into view (at
   480px the first columns scroll off to the left). Same fix as the app's columns.
   Checked in EW on `tags-sandbox` (2026-12-08) in the real Tags dialog: four columns fit.
+- **Sheets moved into a `/tagging/` folder** (2026-12-09, Tracy's choice): the defaults are now
+  `/tagging/taxonomy.json`, `/tagging/metadata-tags.json` and `/tagging/tags-pages.json`, so the
+  feature's sheets sit together in EW. Kept as three sheets rather than tabs of one: bulk metadata
+  reads only one-sheet files, one file would let a taxonomy save and a page's tag save overwrite each
+  other, and the private helper would be hidden only by its tab name. Not `/tags/`, which suits
+  visitor-facing tag pages later. The `taxonomy`, `sheet` and `pages` settings still move any of them.
+  Tested in EW on `tags-sandbox` (2026-12-09): after copying the sheets into the folder and
+  pointing bulk metadata at it, a tag added in the app and saved on the home page with the plugin
+  went only to the `/tagging/` sheets, and the home page's head carried it; the root sheets stayed
+  untouched.
