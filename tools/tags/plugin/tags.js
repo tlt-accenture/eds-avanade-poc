@@ -1,8 +1,8 @@
 // eslint-disable-next-line import/no-unresolved
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
-  parseTaxonomy, label, search, pageUrl, pageName, pagePath, readTags, writeTags, movedFrom,
-  recordPage, rebaseTags,
+  parseTaxonomy, search, pageUrl, pageName, pagePath, readTags, writeTags, movedFrom, recordPage,
+  rebaseTags,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, readPage, pageInfo, findPage, sheetState, publish,
@@ -13,13 +13,20 @@ const params = new URLSearchParams(window.location.search);
 const TAXONOMY = params.get('taxonomy') || '/tagging/taxonomy.json';
 const SHEET = params.get('sheet') || '/tagging/metadata-tags.json';
 const PAGES = params.get('pages') || '/tagging/tags-pages.json';
+// the folder opens this same page in a new tab, as "browse all": the whole screen for the columns
+const TAB = params.get('view') === 'browse';
 
 const root = document.querySelector('.tags');
 const $ = (selector) => root.querySelector(selector);
 const input = $('#tag-search');
+const options = $('#tag-options');
+const chips = $('.tags-chips');
+const main = $('.tags-main');
+const browse = $('.tags-browse');
+const browseSearch = $('#browse-search');
 const browser = $('.tags-browser');
 const results = $('.tags-results');
-const chips = $('.tags-chips');
+const selectBtn = $('[data-action="select"]');
 const warning = $('.tags-warning');
 const status = $('.tags-status');
 const saveBtn = $('[data-action="save"]');
@@ -41,6 +48,13 @@ let stale = false;
 let newHome;
 let trail = [];
 const selected = new Set();
+// the browse view's ticks, until Select or Cancel; null while it's closed
+let picking = null;
+// the dropdown's matching tags, and the one the arrow keys are on
+let found = [];
+let active = -1;
+// the browse tab: the plugin's handle on it, or in the tab, nothing (it talks to window.opener)
+let browseTab = null;
 
 const say = (text) => { status.textContent = text; };
 
@@ -53,48 +67,99 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// AEM's way of writing a tag: its namespace, then its path
+const fullName = (tag) => `${tag.namespace.name} : ${tag.path.join(' / ')}`;
+const ticks = () => picking || selected;
+// the columns on show: namespaces, then the tags inside each open tag that has any
+const shown = () => [
+  taxonomy.namespaces,
+  ...trail.filter((n) => n.children.length).map((n) => n.children),
+];
+const sameTags = (a, b) => a.size === b.size && [...a].every((id) => b.has(id));
+
 function checkbox(tag, extra) {
   return el(
     'label',
     { class: 'tags-check', title: tag.description || undefined },
     el('input', {
-      type: 'checkbox', 'data-id': tag.id, 'data-key': true, checked: selected.has(tag.id),
+      type: 'checkbox', 'data-id': tag.id, 'data-key': true, checked: ticks().has(tag.id),
     }),
     el('span', { class: 'tags-name' }, tag.name),
     ...(extra || []),
   );
 }
 
+// columns like the Tags app's, for selecting only: clicking a row opens it (highlighted, with the
+// tags inside it in the next column); the checkbox beside it ticks it
 function renderBrowser() {
-  const columns = [taxonomy.namespaces, ...trail.map((node) => node.children)];
+  const columns = shown();
   browser.replaceChildren(...columns.map((nodes, depth) => {
-    const list = el('ul', { class: 'tags-column', 'aria-label': depth ? trail[depth - 1].name : 'Namespaces' });
+    const owner = depth ? trail[depth - 1] : null;
+    const list = el('ul', { class: 'tags-column', 'aria-label': owner ? owner.name : 'Namespaces' });
     nodes.forEach((node, index) => {
-      const isOpen = trail[depth] === node;
-      const opener = node.children.length && el('button', {
+      const isNamespace = !depth;
+      const current = trail.at(-1) === node;
+      const row = el('button', {
         type: 'button',
-        class: 'tags-open',
+        class: 'tags-row',
+        'data-key': true,
         'data-depth': depth,
         'data-index': index,
-        'data-key': !depth,
-        'aria-expanded': isOpen ? 'true' : 'false',
-        'aria-label': depth ? `Open ${node.name}` : node.name,
-        title: !depth && node.description ? node.description : undefined,
-      }, depth ? '›' : node.name);
-      list.append(el('li', { class: isOpen ? 'is-open' : undefined }, ...(depth ? [checkbox(node)] : []), opener || ''));
+        'aria-current': current ? 'true' : undefined,
+        'aria-expanded': node.children.length ? String(trail[depth] === node) : undefined,
+        title: node.description || undefined,
+      }, el('span', { class: 'tags-name' }, node.name), node.children.length ? el('span', { class: 'tags-more', 'aria-hidden': 'true' }, '›') : '');
+      list.append(el(
+        'li',
+        { class: trail[depth] === node ? 'is-open' : undefined },
+        isNamespace ? '' : el('input', {
+          type: 'checkbox', 'data-id': node.id, checked: ticks().has(node.id), 'aria-label': `Tick ${node.name}`,
+        }),
+        row,
+      ));
     });
     return list;
   }));
 }
 
 function renderResults() {
-  const found = search(taxonomy.tags, input.value);
-  results.replaceChildren(...(found.length
-    ? found.map((tag) => el('li', {}, checkbox(tag, [
+  const matches = search(taxonomy.tags, browseSearch.value);
+  results.replaceChildren(...(matches.length
+    ? matches.map((tag) => el('li', {}, checkbox(tag, [
       el('span', { class: 'tags-crumb' }, [tag.namespace.name, ...tag.path.slice(0, -1)].join(' › ')),
       tag.description ? el('span', { class: 'tags-desc' }, tag.description) : '',
     ])))
     : [el('li', { class: 'tags-empty' }, 'No tags match.')]));
+}
+
+// the dropdown under the search box: every matching tag as one line, ✓ on the page's own; it shows
+// while the author types in the box
+function renderOptions() {
+  const query = input.value.trim();
+  const showing = Boolean(query) && document.activeElement === input;
+  found = showing ? search(taxonomy.tags, query) : [];
+  active = Math.min(active, found.length - 1);
+  options.hidden = !showing;
+  input.setAttribute('aria-expanded', String(showing));
+  options.replaceChildren(...(found.length || !showing
+    ? found.map((tag, i) => el(
+      'li',
+      {
+        id: `option-${i}`,
+        role: 'option',
+        class: i === active ? 'tags-option is-active' : 'tags-option',
+        'data-option': i,
+        'aria-selected': selected.has(tag.id) ? 'true' : 'false',
+        title: tag.description || undefined,
+      },
+      el('span', { class: 'tags-tick', 'aria-hidden': 'true' }, selected.has(tag.id) ? '✓' : ''),
+      fullName(tag),
+    ))
+    : [el('li', { class: 'tags-empty' }, 'No tags match.')]));
+  if (active >= 0) {
+    input.setAttribute('aria-activedescendant', `option-${active}`);
+    options.children[active]?.scrollIntoView({ block: 'nearest' });
+  } else input.removeAttribute('aria-activedescendant');
 }
 
 // The page moved (in another tab, say) while this editor still has its old address, which is
@@ -126,30 +191,34 @@ function renderStale() {
 // redrawing replaces the lists, so focus goes back to the same tag or opener afterwards
 function focusKey(node) {
   if (node?.dataset?.id) return `[data-id="${CSS.escape(node.dataset.id)}"]`;
-  if (node?.matches?.('.tags-open')) return `.tags-open[data-depth="${node.dataset.depth}"][data-index="${node.dataset.index}"]`;
+  if (node?.matches?.('.tags-row')) return `.tags-row[data-depth="${node.dataset.depth}"][data-index="${node.dataset.index}"]`;
   return null;
 }
 
 function render() {
-  const active = document.activeElement;
-  const key = focusKey(active);
-  const searching = Boolean(input.value.trim());
-  browser.hidden = searching;
-  results.hidden = !searching;
-  if (searching) renderResults(); else renderBrowser();
-  if (key && !root.contains(active)) root.querySelector(key)?.focus();
+  if (picking) {
+    const focused = document.activeElement;
+    const key = focusKey(focused);
+    const searching = Boolean(browseSearch.value.trim());
+    browser.hidden = searching;
+    results.hidden = !searching;
+    if (searching) renderResults(); else renderBrowser();
+    if (key && !root.contains(focused)) root.querySelector(key)?.focus();
+    $('.tags-browse-count').textContent = `${picking.size} selected`;
+    selectBtn.disabled = sameTags(picking, selected);
+  }
+  renderOptions();
 
   chips.replaceChildren(...[...selected].map((id) => {
     const tag = taxonomy.byId.get(id);
-    const name = tag ? label(tag) : id;
+    const name = tag ? fullName(tag) : `${id} (not in the taxonomy)`;
     return el(
       'li',
-      { class: tag ? undefined : 'is-unknown', title: tag ? `${tag.namespace.name} › ${name}` : `${id} isn't in the taxonomy` },
-      el('span', {}, tag ? tag.name : `${id} (not in the taxonomy)`),
+      { class: tag ? undefined : 'is-unknown', title: tag ? tag.description || name : `${id} isn't in the taxonomy` },
+      el('span', {}, name),
       el('button', { type: 'button', 'data-remove': id, 'aria-label': `Remove ${name}` }, '×'),
     );
   }));
-  $('.tags-count').textContent = selected.size ? `(${selected.size})` : '';
   $('.tags-none').hidden = selected.size > 0;
 
   const unknown = [...selected].filter((id) => !taxonomy.byId.has(id)).length;
@@ -170,9 +239,73 @@ function render() {
   publishBtn.disabled = !daFetch || dirty || state !== 'pending';
 }
 
-function toggle(id, on = !selected.has(id)) {
-  if (on) selected.add(id); else selected.delete(id);
+// in the browse view a tick only counts once Select is clicked
+function toggle(id, on = !ticks().has(id)) {
+  if (on) ticks().add(id); else ticks().delete(id);
   render();
+}
+
+// a tag picked from the dropdown: added, or taken off if it was on already
+function pick(i) {
+  const tag = found[i];
+  if (!tag) return;
+  if (selected.has(tag.id)) selected.delete(tag.id); else selected.add(tag.id);
+  input.value = '';
+  active = -1;
+  render();
+  input.focus();
+}
+
+// the folder: every tag in columns, filling the dialog, like AEM's tag picker
+// the browse view inside the plugin: used in the browse tab, and when a browser blocks new tabs
+function browseHere() {
+  picking = new Set(selected);
+  browseSearch.value = '';
+  main.inert = true;
+  browse.hidden = false;
+  render();
+  browseSearch.focus();
+}
+
+// the folder: every tag in a new tab, with the whole screen; the tab gets the taxonomy and this
+// page's tags from here, and sends the picks back on Select
+function openBrowse() {
+  // EW shows a plugin through its own address; the tab opens on the site's, where the plugin lives
+  // (or on this one when working locally)
+  const { hostname, origin, pathname } = window.location;
+  const here = ['localhost', '127.0.0.1'].includes(hostname) || hostname.endsWith('.aem.page');
+  const tab = new URL(pathname, here ? origin : `https://main--${site.repo}--${site.org}.aem.page`);
+  tab.search = window.location.search;
+  tab.searchParams.set('view', 'browse');
+  browseTab = window.open(tab, 'tags-browse');
+  if (!browseTab) {
+    browseHere();
+    return;
+  }
+  say('Pick tags in the browse tab, then Select there.');
+}
+
+function closeBrowse(keep) {
+  if (TAB) {
+    if (keep) {
+      if (!window.opener || window.opener.closed) {
+        $('.tags-browse-status').textContent = 'Tags isn\'t open in EW any more, so these picks can\'t be sent back. Open Tags on the page and browse again.';
+        return;
+      }
+      window.opener.postMessage({ tagsBrowse: 'select', ids: [...picking] }, '*');
+    }
+    window.close();
+    return;
+  }
+  if (keep) {
+    selected.clear();
+    picking.forEach((id) => selected.add(id));
+  }
+  picking = null;
+  browse.hidden = true;
+  main.inert = false;
+  render();
+  $('[data-action="browse"]').focus();
 }
 
 function focusIn(depth, index = 0) {
@@ -180,13 +313,15 @@ function focusIn(depth, index = 0) {
   keys?.[Math.max(0, Math.min(index, keys.length - 1))]?.focus();
 }
 
-function open(depth, index) {
-  const columns = [taxonomy.namespaces, ...trail.map((node) => node.children)];
-  trail = [...trail.slice(0, depth), columns[depth][index]];
+function open(depth, index, focusNext = true) {
+  const columns = shown();
+  const node = columns[depth][index];
+  trail = [...trail.slice(0, depth), node];
   render();
   // the new column may be past the edge: show all of it
   browser.scrollLeft = browser.scrollWidth;
-  focusIn(depth + 1);
+  if (focusNext && node.children.length) focusIn(depth + 1);
+  else browser.querySelector(`.tags-row[data-depth="${depth}"][data-index="${index}"]`)?.focus();
 }
 
 // The editor gives a plugin the page's address once, when it opens, and never says when it
@@ -324,13 +459,33 @@ root.addEventListener('change', (e) => {
 root.addEventListener('click', (e) => {
   const remove = e.target.closest('[data-remove]');
   if (remove) toggle(remove.dataset.remove, false);
-  const opener = e.target.closest('.tags-open');
-  if (opener) open(Number(opener.dataset.depth), Number(opener.dataset.index));
+  const row = e.target.closest('.tags-row');
+  if (row) open(Number(row.dataset.depth), Number(row.dataset.index), false);
   if (e.target.closest('[data-action="save"]')) save();
   if (e.target.closest('[data-action="publish"]')) publishTags();
+  if (e.target.closest('[data-action="browse"]')) openBrowse();
+  if (e.target.closest('[data-action="cancel"]')) closeBrowse(false);
+  if (e.target.closest('[data-action="select"]')) closeBrowse(true);
+  if (e.target.closest('[data-action="clear"]')) {
+    picking.clear();
+    render();
+  }
+  const option = e.target.closest('[data-option]');
+  if (option) pick(Number(option.dataset.option));
 });
 
-input.addEventListener('input', render);
+// a click on the dropdown mustn't take focus from the box, or the dropdown would close first
+options.addEventListener('mousedown', (e) => e.preventDefault());
+input.addEventListener('input', () => {
+  active = 0;
+  render();
+});
+input.addEventListener('focus', renderOptions);
+input.addEventListener('blur', () => {
+  active = -1;
+  renderOptions();
+});
+browseSearch.addEventListener('input', render);
 
 // coming back to the plugin: its window gets focus, its tab shows again, or the author clicks in
 // it (a click doesn't refocus a plugin that kept focus while the author was elsewhere). At most
@@ -347,31 +502,50 @@ document.addEventListener('pointerdown', recheck);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') recheck();
 });
+// arrow keys move through the dropdown, Enter picks, Esc closes it
 input.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && input.value) {
-    e.preventDefault();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!found.length) return;
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    active = (active + step + found.length) % found.length;
+    renderOptions();
+  } else if (e.key === 'Enter' && active >= 0) pick(active);
+  else if (e.key === 'Escape' && input.value) {
     input.value = '';
+    active = -1;
+    renderOptions();
+  } else return;
+  e.preventDefault();
+});
+
+// in the browse view, Esc clears its search, then closes it like Cancel
+browse.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  if (browseSearch.value) {
+    browseSearch.value = '';
     render();
-  }
+    browseSearch.focus();
+  } else closeBrowse(false);
 });
 
 // arrow keys move through a column and between columns; Enter ticks like Space does
+// arrow keys move through a column and between columns; Enter opens a tag, Space ticks it
 browser.addEventListener('keydown', (e) => {
   const column = e.target.closest('.tags-column');
-  if (!column || !e.target.matches('[data-key]')) return;
-  const depth = [...browser.children].indexOf(column);
-  const keys = [...column.querySelectorAll('[data-key]')];
-  const index = keys.indexOf(e.target);
-  const item = e.target.closest('li');
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') focusIn(depth, index + (e.key === 'ArrowDown' ? 1 : -1));
-  else if (e.key === 'ArrowRight') {
-    const opener = item.querySelector('.tags-open');
-    if (opener) open(depth, Number(opener.dataset.index));
-  } else if (e.key === 'ArrowLeft' && depth) {
+  if (!column || !e.target.matches('.tags-row')) return;
+  const depth = Number(e.target.dataset.depth);
+  const index = Number(e.target.dataset.index);
+  const rows = [...column.querySelectorAll('.tags-row')];
+  const node = shown()[depth][index];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') rows[index + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  else if (e.key === 'ArrowRight' || e.key === 'Enter') open(depth, index);
+  else if (e.key === 'ArrowLeft' && depth) {
+    // back to the tag this column belongs to
     trail = trail.slice(0, depth);
     render();
-    focusIn(depth - 1, [...browser.children[depth - 1].children].findIndex((li) => li.classList.contains('is-open')));
-  } else if (e.key === 'Enter' && e.target.type === 'checkbox') toggle(e.target.dataset.id);
+    browser.children[depth - 1]?.querySelector('.is-open .tags-row')?.focus();
+  } else if (e.key === ' ' && depth) toggle(node.id);
   else return;
   e.preventDefault();
 });
@@ -382,7 +556,53 @@ function hasTagsRow(html) {
     && row.children[1]?.textContent.trim());
 }
 
+// the plugin and its browse tab talk by message: the tab asks for the tags, the plugin answers,
+// and Select sends the picks back
+window.addEventListener('message', async (e) => {
+  const kind = e.data?.tagsBrowse;
+  if (!kind) return;
+  if (!TAB && e.source === browseTab && kind === 'ready') {
+    // catch up first, so the tab ticks what's really saved, not this panel's older copy
+    await refresh().catch(() => {});
+    browseTab?.postMessage({
+      tagsBrowse: 'data', rows: JSON.parse(taxonomyText || '[]'), selected: [...selected], page: url,
+    }, '*');
+  }
+  if (!TAB && e.source === browseTab && kind === 'select' && Array.isArray(e.data.ids)) {
+    selected.clear();
+    e.data.ids.filter((id) => typeof id === 'string').forEach((id) => selected.add(id));
+    browseTab = null;
+    const same = saved.length === selected.size && saved.every((id) => selected.has(id));
+    say(same ? 'No change: these are already the page\'s saved tags.' : 'Picked in the browse tab. Click Save tags to keep them.');
+    render();
+    input.focus();
+  }
+  if (TAB && e.source === window.opener && kind === 'data') {
+    taxonomy = parseTaxonomy(e.data.rows || []);
+    (e.data.selected || []).forEach((id) => selected.add(id));
+    if (taxonomy.namespaces.length === 1) trail = [taxonomy.namespaces[0]];
+    document.title = `Tags: browse all for ${e.data.page}`;
+    $('.tags-browse-page').textContent = `Tags for ${e.data.page}`;
+    main.hidden = true;
+    root.removeAttribute('aria-busy');
+    browseHere();
+  }
+});
+
+function initTab() {
+  if (!window.opener) {
+    say('Open this from the folder in the Tags plugin in EW.');
+    root.removeAttribute('aria-busy');
+    return;
+  }
+  window.opener.postMessage({ tagsBrowse: 'ready' }, '*');
+}
+
 (async function init() {
+  if (TAB) {
+    initTab();
+    return;
+  }
   const sdk = await Promise.race([DA_SDK, new Promise((resolve) => { setTimeout(resolve, 3000); })])
     .catch(() => undefined);
   if (!sdk?.context?.path) {

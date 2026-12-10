@@ -11,29 +11,45 @@
   </head>
   <body>
     <main class="tags" aria-busy="true">
-      <header class="tags-header">
-        <h1>Tags</h1>
-        <p class="tags-page"><span class="tags-page-name"></span> <span class="tags-page-url"></span></p>
-      </header>
-      <div class="tags-stale" role="alert" hidden></div>
-      <p class="tags-note" role="status" hidden></p>
-      <div class="tags-search" role="search">
-        <label for="tag-search">Search tags</label>
-        <input id="tag-search" type="search" autocomplete="off" spellcheck="false" placeholder="e.g. healthcare"/>
+      <div class="tags-main">
+        <header class="tags-header">
+          <h1>Tags</h1>
+          <p class="tags-page"><span class="tags-page-name"></span> <span class="tags-page-url"></span></p>
+        </header>
+        <div class="tags-stale" role="alert" hidden></div>
+        <p class="tags-note" role="status" hidden></p>
+        <div class="tags-field">
+          <label for="tag-search">Tags</label>
+          <div class="tags-combo">
+            <input id="tag-search" type="text" role="combobox" aria-expanded="false" aria-controls="tag-options" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Type to search…"/>
+            <button type="button" class="tags-folder" data-action="browse" aria-label="Browse all tags" title="Browse all tags">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>
+            </button>
+            <ul id="tag-options" class="tags-options" role="listbox" aria-label="Matching tags" aria-multiselectable="true" hidden></ul>
+          </div>
+          <ul class="tags-chips" aria-label="Tags on this page"></ul>
+          <p class="tags-none">No tags yet. Type to search, or browse with the folder.</p>
+        </div>
+        <p class="tags-warning" role="alert" hidden></p>
+        <footer class="tags-actions">
+          <button type="button" data-action="save" disabled>Save tags</button>
+          <button type="button" data-action="publish" disabled>Publish tags</button>
+          <p class="tags-status" role="status"></p>
+        </footer>
       </div>
-      <section class="tags-selected" aria-labelledby="selected-label">
-        <h2 id="selected-label">Selected <span class="tags-count"></span></h2>
-        <ul class="tags-chips"></ul>
-        <p class="tags-none">No tags yet. Tick tags below to add them.</p>
+      <section class="tags-browse" aria-label="Browse all tags" hidden>
+        <div class="tags-browse-bar">
+          <p class="tags-browse-page"></p>
+          <input id="browse-search" type="search" aria-label="Search tags" autocomplete="off" spellcheck="false" placeholder="Type to search…"/>
+          <span class="tags-browse-count" aria-live="polite"></span>
+          <button type="button" class="tags-clear" data-action="clear" aria-label="Clear the selection" title="Clear the selection">✕</button>
+          <button type="button" data-action="cancel">Cancel</button>
+          <button type="button" data-action="select">Select</button>
+          <p class="tags-browse-status" role="status"></p>
+        </div>
+        <div class="tags-browser" aria-label="Tags, in columns"></div>
+        <ul class="tags-results" aria-label="Search results" hidden></ul>
       </section>
-      <div class="tags-browser" aria-label="Browse tags"></div>
-      <ul class="tags-results" aria-label="Search results" hidden></ul>
-      <p class="tags-warning" role="alert" hidden></p>
-      <footer class="tags-actions">
-        <button type="button" data-action="save" disabled>Save tags</button>
-        <button type="button" data-action="publish" disabled>Publish tags</button>
-        <p class="tags-status" role="status"></p>
-      </footer>
     </main>
   </body>
 </html>

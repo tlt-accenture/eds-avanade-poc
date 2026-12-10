@@ -287,3 +287,16 @@ describe('finding tags no longer in the taxonomy', () => {
     ]);
   });
 });
+
+describe('ranking search results', () => {
+  it('puts the tag you most likely mean first', () => {
+    const { tags } = parseTaxonomy([
+      { Namespace: 'Site', Category: '', Tag: '' },
+      { Namespace: '', Category: '', Tag: 'Retail' },
+      { Namespace: '', Category: '', Tag: 'Generative AI' },
+      { Namespace: '', Category: '', Tag: 'AI tools' },
+      { Namespace: '', Category: '', Tag: 'AI' },
+    ]);
+    expect(search(tags, 'ai').map((t) => t.name)).to.deep.equal(['AI', 'AI tools', 'Generative AI', 'Retail']);
+  });
+});

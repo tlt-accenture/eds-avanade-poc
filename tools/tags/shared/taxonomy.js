@@ -129,10 +129,20 @@ export const label = (tag) => tag.path.join(' › ');
 export function search(tags, query) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
+  const typed = words.join(' ');
+  // the tag you most likely mean comes first: its name, then a name that starts with what you
+  // typed, then a word in the name that does, then the rest; the taxonomy's order within each
+  const rank = (tag) => {
+    const name = tag.name.toLowerCase();
+    if (name === typed) return 0;
+    if (name.startsWith(typed)) return 1;
+    if (name.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(words[0]))) return 2;
+    return 3;
+  };
   return tags.filter((tag) => {
     const text = [tag.namespace.name, ...tag.path, tag.description].join(' ').toLowerCase();
     return words.every((word) => text.includes(word));
-  });
+  }).map((tag) => [rank(tag), tag]).sort((a, b) => a[0] - b[0]).map(([, tag]) => tag);
 }
 
 // The tags sheet is a bulk metadata sheet: one row per page, URL plus Tags. Other columns a

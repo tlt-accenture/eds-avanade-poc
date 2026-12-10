@@ -28,13 +28,21 @@ body {
   outline-offset: 2px;
 }
 
-.tags {
+/* in a full-size dialog the field keeps to a comfortable column in the middle; the browse view
+   uses the full width */
+.tags-main {
   display: grid;
   gap: 12px;
+  width: min(100%, max(640px, 50vw));
+  margin-inline: auto;
   padding: 16px;
 
-  &[aria-busy] > :not(.tags-header) {
+  [aria-busy] & > :not(.tags-header) {
     visibility: hidden;
+  }
+
+  &[hidden] {
+    display: none;
   }
 }
 
@@ -75,27 +83,95 @@ body {
   font-size: 12px;
 }
 
-.tags-search {
+.tags-field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
 
   label {
     font-weight: 600;
   }
+}
+
+input[type="text"],
+input[type="search"] {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--tags-line);
+  border-radius: 4px;
+  color: inherit;
+  background: var(--tags-surface);
+}
+
+/* the search box with the folder beside it, as one field */
+.tags-combo {
+  position: relative;
+  display: flex;
 
   input {
-    font: inherit;
-    padding: 6px 8px;
-    border: 1px solid var(--tags-line);
-    border-radius: 4px;
-    color: inherit;
-    background: var(--tags-surface);
+    flex: 1;
+    min-width: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+
+    /* drawn inside the box, so the folder beside it doesn't cover it */
+    &:focus-visible {
+      outline-offset: -2px;
+    }
   }
 }
 
-.tags-selected h2 {
-  margin: 0 0 6px;
-  font-size: 14px;
+.tags-folder {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  border: 1px solid var(--tags-line);
+  border-inline-start: 0;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+  color: inherit;
+  background: var(--tags-raised);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--tags-line);
+  }
+}
+
+/* the matching tags, as one flat list that scrolls */
+.tags-options {
+  position: absolute;
+  inset-block-start: calc(100% + 2px);
+  inset-inline: 0 38px;
+  z-index: 2;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--tags-line);
+  border-radius: 4px;
+  background: var(--tags-surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.tags-option {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+
+  &:hover,
+  &.is-active {
+    background: var(--tags-raised);
+  }
+}
+
+.tags-tick {
+  flex: none;
+  width: 1em;
+  font-weight: 700;
+  color: var(--tags-accent);
 }
 
 .tags-chips {
@@ -110,8 +186,8 @@ body {
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 2px 2px 2px 10px;
-    border-radius: 999px;
+    padding: 2px 2px 2px 8px;
+    border-radius: 4px;
     background: var(--tags-raised);
     border: 1px solid var(--tags-line);
   }
@@ -143,6 +219,94 @@ body {
   color: var(--tags-muted);
 }
 
+/* fills the plugin's dialog, over the field, until Select or Cancel */
+.tags-browse {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 16px 16px;
+  background: var(--tags-surface);
+
+  &[hidden] {
+    display: none;
+  }
+
+  .tags-browser,
+  .tags-results {
+    min-height: 0;
+    overflow: auto;
+  }
+}
+
+.tags-browse-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--tags-line);
+
+  input {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
+  button {
+    font: inherit;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--tags-accent);
+    color: var(--tags-accent);
+    background: none;
+    cursor: pointer;
+
+    &[data-action="select"] {
+      color: var(--tags-on-accent);
+      background: var(--tags-accent);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  .tags-clear {
+    padding: 2px 8px;
+    border-color: transparent;
+    color: inherit;
+  }
+}
+
+/* in the browse tab: which page the tags are for, and what went wrong if Select can't send */
+.tags-browse-page,
+.tags-browse-status {
+  flex-basis: 100%;
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.tags-browse-page {
+  font-weight: 600;
+}
+
+.tags-browse-status {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--tags-warn);
+}
+
+.tags-browse-count {
+  color: var(--tags-muted);
+  font-size: 13px;
+}
+
 .tags-browser {
   display: flex;
   min-height: 220px;
@@ -163,12 +327,55 @@ body {
   li {
     display: flex;
     align-items: center;
-    padding-inline-end: 4px;
+    gap: 2px;
+    padding-inline: 8px 4px;
 
     &.is-open {
       background: var(--tags-raised);
     }
+
+    input {
+      flex: none;
+      margin: 0;
+      accent-color: var(--tags-accent);
+    }
   }
+}
+
+/* a row opens its tag, as in the Tags app; the current one is highlighted */
+.tags-row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--tags-line);
+  }
+
+  &[aria-current="true"] {
+    color: var(--tags-on-accent);
+    background: var(--tags-accent);
+  }
+
+  /* close to the row, so it doesn't cover the checkbox beside it */
+  &:focus-visible {
+    outline-offset: 0;
+  }
+}
+
+.tags-more {
+  flex: none;
+  margin-inline-start: auto;
 }
 
 .tags-check {
@@ -189,32 +396,6 @@ body {
 
 .tags-name {
   overflow-wrap: anywhere;
-}
-
-.tags-open {
-  flex: none;
-  min-width: 28px;
-  min-height: 28px;
-  border: 0;
-  border-radius: 4px;
-  font: inherit;
-  color: inherit;
-  background: none;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--tags-line);
-  }
-
-  .tags-column:first-child & {
-    flex: 1;
-    padding: 6px 8px;
-    text-align: start;
-
-    &::after {
-      content: ' ›';
-    }
-  }
 }
 
 .tags-results {
