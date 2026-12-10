@@ -3,7 +3,7 @@ import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
   index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
   pagePath, moveTags, movedFrom, recordPage, forgetPage, mergeTagRows, rebaseTags, removeTagRows,
-  unknownTags,
+  unknownTags, isHeading, isRequired, missingRequired,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -298,5 +298,48 @@ describe('ranking search results', () => {
       { Namespace: '', Category: '', Tag: 'AI' },
     ]);
     expect(search(tags, 'ai').map((t) => t.name)).to.deep.equal(['AI', 'AI tools', 'Generative AI', 'Retail']);
+  });
+});
+
+describe('headings and required headings', () => {
+  const { tags, byId } = parseTaxonomy([
+    { Namespace: 'Site', Category: '', Tag: '' },
+    {
+      Namespace: '', Category: '', Tag: 'Industry', ID: 's:industry', Heading: 'yes', Required: 'yes',
+    },
+    { Namespace: '', Category: 'Industry', Tag: 'Health', ID: 's:industry/health' },
+    { Namespace: '', Category: 'Industry/Health', Tag: 'Pharma', ID: 's:industry/health/pharma' },
+    {
+      Namespace: '', Category: '', Tag: 'Service', ID: 's:service', Heading: 'yes',
+    },
+    { Namespace: '', Category: 'Service', Tag: 'Cloud', ID: 's:service/cloud' },
+    {
+      Namespace: '', Category: '', Tag: 'Topic', ID: 's:topic', Required: 'yes',
+    },
+  ]);
+
+  it('reads the two columns', () => {
+    expect(isHeading(byId.get('s:industry'))).to.equal(true);
+    expect(isRequired(byId.get('s:industry'))).to.equal(true);
+    expect(isRequired(byId.get('s:service'))).to.equal(false);
+    // only a heading can be required
+    expect(isRequired(byId.get('s:topic'))).to.equal(false);
+  });
+
+  it('finds the required headings a page leaves empty', () => {
+    expect(missingRequired(tags, ['s:service/cloud']).map((t) => t.name)).to.deep.equal(['Industry']);
+    expect(missingRequired(tags, ['s:industry/health/pharma'])).to.deep.equal([]);
+    // the heading itself doesn't count
+    expect(missingRequired(tags, ['s:industry']).map((t) => t.name)).to.deep.equal(['Industry']);
+  });
+
+  it('keeps the columns when saved', () => {
+    const industry = serializeTaxonomy(parseTaxonomy([
+      { Namespace: 'Site', Category: '', Tag: '' },
+      {
+        Namespace: '', Category: '', Tag: 'Industry', ID: 's:industry', Heading: 'yes', Required: 'yes',
+      },
+    ]).namespaces).find((row) => row.Tag === 'Industry');
+    expect([industry.Heading, industry.Required]).to.deep.equal(['yes', 'yes']);
   });
 });
