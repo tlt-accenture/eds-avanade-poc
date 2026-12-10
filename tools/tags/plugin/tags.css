@@ -533,3 +533,47 @@ input[type="search"] {
     }
   }
 }
+
+/* one-click tags in their own section above the buttons, set apart by a line and space on each
+   side; dashed and with a +, so they don't read as the page's own */
+.tags-suggest {
+  display: grid;
+  gap: 8px;
+  margin-block: 4px;
+  padding-block: 14px;
+  border-block: 1px solid var(--tags-line);
+
+  &[hidden] {
+    display: none;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  button {
+    padding: 4px 10px;
+    border: 1px dashed var(--tags-accent);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--tags-accent);
+    background: none;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--tags-raised);
+    }
+  }
+}
+
+.tags-suggest-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}

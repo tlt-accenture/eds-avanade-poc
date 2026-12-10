@@ -163,3 +163,13 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
 
   Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: the reminder, Save anyway / Add one, and
   Topic left out of the search and the checkboxes.
+- **Recently used tags** (2026-12-10; Part 3 #1 of the plan; Tracy chose both sources). Up to six
+  one-click chips: "Recently used", the tags this author added in their saves (only added, so
+  they're tags they kept, not ones they tried), newest first, kept in the browser's local storage
+  per site (`rememberRecent`, 20 kept); or "Most used on this site", counted from the tags sheet
+  (`mostUsed`), until they have some: a new computer, or cleared browser data. Never tags already on
+  the page, headings, or tags no longer in the taxonomy. First under the search box; Tracy moved
+  them into their own section just above Save tags, set apart by a line and space on each side,
+  since you pick and then save. Dashed and with a +, so they don't read as the page's tags.
+
+  Tested in EW on `tags-sandbox` (2026-12-10), by Tracy.

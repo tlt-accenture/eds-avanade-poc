@@ -209,6 +209,16 @@ export function usage(rows) {
   return pages;
 }
 
+// an author's recent tags, newest first: the ones just added go to the front, once each
+export function rememberRecent(recent, added, keep = 20) {
+  return [...new Set([...added, ...recent])].slice(0, keep);
+}
+
+// the tags on the most pages, most first (the sheet's order breaks a tie)
+export function mostUsed(rows) {
+  return [...usage(rows)].sort((a, b) => b[1].size - a[1].size).map(([id]) => id);
+}
+
 // pages tagged with a tag, or with it or any tag under it
 export function pagesFor(tag, used, withChildren = false) {
   const ids = [tag, ...(withChildren ? descendants(tag) : [])].map((t) => t.id);
