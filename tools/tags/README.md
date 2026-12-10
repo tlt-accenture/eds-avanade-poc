@@ -19,8 +19,9 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
 Three sheets, kept together in a `/tagging/` folder in EW (each can be moved; see Settings):
 
 - **Taxonomy:** `/tagging/taxonomy.json`, in the columns Adobe's Tags app writes (Namespace /
-  Category / Tag / Description) plus an **ID** column. Columns a site adds are kept. Adobe's app can
-  still open and edit it, when pointed at this location.
+  Category / Tag / Description) plus an **ID** column, and **Heading** and **Required** (`yes`) for
+  headings. Columns a site adds are kept. Adobe's app can still open and edit it, when pointed at
+  this location.
 - **IDs, not names:** pages store each tag's ID, e.g. `avanade:industry/healthcare`. The app writes
   every tag's ID into the sheet when it saves, and a new tag gets its ID from its name at its first
   save. After that the ID never changes, so renaming or moving a tag doesn't break pages. Until the
@@ -45,6 +46,10 @@ Modeled on AEM's Tags field in page properties:
   matching tags written AEM's way (`Avanade : Industry / Healthcare`), the likeliest first, with
   ✓ on the page's own. Click one, or use the arrow keys and Enter, to add it, or take it off if it
   was on. The page's tags show below as pills with the full path and ×.
+- **Headings and required headings:** a heading like Industry can't be ticked (it has no checkbox
+  and isn't in the search), only the tags inside it. While a page has no tag from a required
+  heading, a reminder says so under the pills, and **Save tags** asks "Save anyway, or add one
+  first?": **Add one** goes to the search box. It never blocks the save.
 - **The folder** opens "browse all" in a new browser tab, using the whole screen: the tags in
   columns, as in the app but for selecting only (a row opens a tag, its checkbox ticks it), with a
   search box, "N selected", **Cancel** and **Select**. Select sends the picks back to the plugin as
@@ -84,6 +89,10 @@ Modeled on AEM's Tags field in page properties:
   delete. Names can't repeat among siblings or contain `:` `/` `,`. **Undo** (or Ctrl+Z / ⌘Z outside
   a text field) takes back the last unsaved change, one at a time; typing in one field is one
   change. Saving clears it.
+- **For authors:** a tag with tags inside it can be a **Heading**, which only groups them (like
+  Industry: authors pick Healthcare, not Industry). A heading can also be **Required**: every page
+  needs at least one tag from inside it, and the plugin reminds authors. Headings show a small
+  label in the columns.
 - **Where a tag is used:** each tag shows its page count. Selecting one lists its pages, linked to
   the editor, with an option to include the tags under it. This reads the tags sheet, so it's
   instant.
@@ -108,6 +117,7 @@ Modeled on AEM's Tags field in page properties:
   gone get **Remove tags**; tags on pages that are no longer in the taxonomy (deleted in Adobe's
   app, say) get **Remove tag**. **Publish tag changes** then publishes the tags sheet. It also notes
   the IDs of pages tagged before the helper sheet existed, so their later moves can be followed.
+  And it lists the tagged pages that have no tag from a required heading, each linked to the editor.
 
 ## Install in a site
 
