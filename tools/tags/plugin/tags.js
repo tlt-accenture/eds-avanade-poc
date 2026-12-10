@@ -2,7 +2,7 @@
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, search, pageUrl, pageName, pagePath, readTags, writeTags, movedFrom, recordPage,
-  rebaseTags, isHeading, missingRequired,
+  rebaseTags, isHeading, missingRequired, rememberRecent, mostUsed,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, readPage, pageInfo, findPage, sheetState, publish,
@@ -57,6 +57,8 @@ let active = -1;
 let browseTab = null;
 // Save tags was clicked with a required heading still empty: the reminder is showing
 let asking = false;
+// every page's tags, as last read, for the site's most used tags
+let sheetRows = [];
 
 const say = (text) => { status.textContent = text; };
 
@@ -72,6 +74,24 @@ function el(tag, attrs = {}, ...children) {
 // AEM's way of writing a tag: its namespace, then its path
 const fullName = (tag) => `${tag.namespace.name} : ${tag.path.join(' / ')}`;
 const ticks = () => picking || selected;
+// the tags this author added lately, remembered in their browser for each site (none if the browser
+// keeps nothing, which only means no recent tags)
+const recentKey = () => `tags-recent:${site.org}/${site.repo}`;
+const readRecent = () => {
+  try {
+    return JSON.parse(window.localStorage.getItem(recentKey())) || [];
+  } catch {
+    return [];
+  }
+};
+const writeRecent = (ids) => {
+  try {
+    window.localStorage.setItem(recentKey(), JSON.stringify(ids));
+  } catch {
+    // nothing kept: the site's most used tags show instead
+  }
+};
+
 // the tags authors can pick: not headings like Industry, which only group the tags inside them
 const pickable = () => taxonomy.tags.filter((tag) => !isHeading(tag));
 // "Industry", "Industry and Service", "Industry, Service and Topic"
@@ -142,6 +162,26 @@ function renderResults() {
 
 // the dropdown under the search box: every matching tag as one line, ✓ on the page's own; it shows
 // while the author types in the box
+// one-click tags, in their own section above Save tags: the author's recent ones, or the site's
+// most used until they have some; never ones already on the page, headings, or unknown tags
+function renderSuggest() {
+  const box = $('.tags-suggest');
+  const usable = (id) => !selected.has(id) && taxonomy.byId.has(id)
+    && !isHeading(taxonomy.byId.get(id));
+  const mine = site && !TAB ? readRecent().filter(usable) : [];
+  const ids = (mine.length ? mine : mostUsed(sheetRows).filter(usable)).slice(0, 6);
+  box.hidden = !ids.length;
+  box.querySelector('.tags-suggest-label').textContent = mine.length
+    ? 'Recently used'
+    : 'Most used on this site';
+  box.querySelector('ul').replaceChildren(...ids.map((id) => {
+    const tag = taxonomy.byId.get(id);
+    return el('li', {}, el('button', {
+      type: 'button', 'data-suggest': id, title: `Add ${fullName(tag)}`,
+    }, `+ ${tag.name}`));
+  }));
+}
+
 function renderOptions() {
   const query = input.value.trim();
   const showing = Boolean(query) && document.activeElement === input;
@@ -216,6 +256,7 @@ function render() {
     selectBtn.disabled = sameTags(picking, selected);
   }
   renderOptions();
+  renderSuggest();
 
   chips.replaceChildren(...[...selected].map((id) => {
     const tag = taxonomy.byId.get(id);
@@ -403,6 +444,7 @@ function refresh() {
         readSheet(daFetch, site, SHEET),
         sheetState(daFetch, site, SHEET),
       ]);
+      sheetRows = rows;
       const text = JSON.stringify(taxonomyRows);
       const latest = readTags(rows, moved || url);
       const before = [...selected];
@@ -461,6 +503,8 @@ async function save(anyway = false) {
     }
     const from = moved;
     moved = '';
+    // the tags just added become this author's recent ones
+    writeRecent(rememberRecent(readRecent(), [...selected].filter((id) => !saved.includes(id))));
     saved = [...selected];
     base = saved;
     state = 'pending';
@@ -507,6 +551,13 @@ root.addEventListener('click', (e) => {
   if (e.target.closest('[data-action="clear"]')) {
     picking.clear();
     render();
+  }
+  const suggestion = e.target.closest('[data-suggest]');
+  if (suggestion) {
+    selected.add(suggestion.dataset.suggest);
+    render();
+    // the next chip slides into its place, so a run of clicks stays easy
+    ($('[data-suggest]') || input).focus();
   }
   const option = e.target.closest('[data-option]');
   if (option) pick(Number(option.dataset.option));
@@ -668,6 +719,7 @@ function initTab() {
     ]);
     taxonomy = parseTaxonomy(taxonomyRows);
     taxonomyText = JSON.stringify(taxonomyRows);
+    sheetRows = rows;
     saved = readTags(rows, url);
     base = saved;
     saved.forEach((id) => selected.add(id));

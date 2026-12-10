@@ -3,7 +3,7 @@ import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
   index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
   pagePath, moveTags, movedFrom, recordPage, forgetPage, mergeTagRows, rebaseTags, removeTagRows,
-  unknownTags, isHeading, isRequired, missingRequired,
+  unknownTags, isHeading, isRequired, missingRequired, rememberRecent, mostUsed,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -341,5 +341,21 @@ describe('headings and required headings', () => {
       },
     ]).namespaces).find((row) => row.Tag === 'Industry');
     expect([industry.Heading, industry.Required]).to.deep.equal(['yes', 'yes']);
+  });
+});
+
+describe('recently used and most used tags', () => {
+  it('puts the tags just added first, once each', () => {
+    expect(rememberRecent(['t:b', 't:c'], ['t:a', 't:c'])).to.deep.equal(['t:a', 't:c', 't:b']);
+    expect(rememberRecent(['t:b', 't:c'], ['t:a'], 2)).to.deep.equal(['t:a', 't:b']);
+  });
+
+  it('orders tags by how many pages have them', () => {
+    const rows = [
+      { URL: '/a', Tags: 't:x, t:y' },
+      { URL: '/b', Tags: 't:y' },
+      { URL: '/c', Tags: 't:z, t:y, t:x' },
+    ];
+    expect(mostUsed(rows)).to.deep.equal(['t:y', 't:x', 't:z']);
   });
 });
