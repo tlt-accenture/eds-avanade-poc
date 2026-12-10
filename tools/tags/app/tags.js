@@ -50,6 +50,8 @@ let mergeInto = null;
 // IDs deleted since the last save: saving removes them from their pages
 let deletedIds = [];
 let scrolledFor;
+// whether More actions (move, merge, delete) is open; it stays as the author left it
+let moreOpen = false;
 // Undo, for changes not saved yet: each edit first notes how things were. Typing in one field of
 // one tag is one edit until the author moves on.
 let undoSteps = [];
@@ -400,6 +402,15 @@ function renderDetails() {
     el('label', { for: 'description' }, 'Description'),
     el('p', { id: 'description-help', class: 'app-hint' }, 'Shown when authors hover, to tell similar ones apart.'),
     el('textarea', { id: 'description', rows: 2, 'aria-describedby': 'description-help' }, node.description),
+    // words that suggest this tag for a page; not for namespaces and headings, which can't be
+    // picked
+    ...(tag && !isHeading(node) ? [
+      el('label', { for: 'keywords' }, 'Keywords'),
+      el('p', { id: 'keywords-help', class: 'app-hint' }, 'Other words for this tag, separated by commas. The Tags plugin suggests the tag when a page uses them.'),
+      el('input', {
+        id: 'keywords', type: 'text', value: node.extra.Keywords || '', autocomplete: 'off', 'aria-describedby': 'keywords-help',
+      }),
+    ] : []),
     tag ? el(
       'div',
       { class: 'app-id' },
@@ -409,9 +420,15 @@ function renderDetails() {
     ) : '',
     tag ? renderKind(node) : '',
     renderPages(node),
-    tag ? renderMove(node) : '',
-    tag ? renderMerge(node) : '',
-    renderDelete(node),
+    // the tools used least, out of the way until wanted; open while a confirmation needs answering
+    el(
+      'details',
+      { class: 'app-more-actions', open: moreOpen || confirming || Boolean(mergeInto) },
+      el('summary', {}, 'More actions'),
+      tag ? renderMove(node) : '',
+      tag ? renderMerge(node) : '',
+      renderDelete(node),
+    ),
   );
 }
 
@@ -923,15 +940,21 @@ root.addEventListener('change', (e) => {
 
 root.addEventListener('input', (e) => {
   if (e.target.id === 'name') rename(e.target);
-  if (e.target.id !== 'description') return;
-  if (typing?.field !== 'description' || typing.node !== selected) {
-    remember(`change the description of ${selected.name}`);
-    typing = { field: 'description', node: selected };
+  const field = { description: 'description', keywords: 'keywords' }[e.target.id];
+  if (!field) return;
+  if (typing?.field !== field || typing.node !== selected) {
+    remember(`change the ${field} of ${selected.name}`);
+    typing = { field, node: selected };
   }
-  selected.description = e.target.value;
+  if (field === 'description') selected.description = e.target.value;
+  else selected.extra.Keywords = e.target.value;
   dirty = true;
   buttons();
 });
+
+details.addEventListener('toggle', (e) => {
+  if (e.target.matches('.app-more-actions')) moreOpen = e.target.open;
+}, true);
 
 root.addEventListener('keydown', (e) => {
   if (!e.target.matches('[data-node]')) return;

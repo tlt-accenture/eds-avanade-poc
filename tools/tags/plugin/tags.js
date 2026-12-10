@@ -2,7 +2,7 @@
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, search, pageUrl, pageName, pagePath, readTags, writeTags, movedFrom, recordPage,
-  rebaseTags, isHeading, missingRequired, rememberRecent, mostUsed,
+  rebaseTags, isHeading, missingRequired, rememberRecent, mostUsed, suggestTags,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, readPage, pageInfo, findPage, sheetState, publish,
@@ -59,6 +59,10 @@ let browseTab = null;
 let asking = false;
 // every page's tags, as last read, for the site's most used tags
 let sheetRows = [];
+// the page's words, for suggestions: its title, headings and text, as last read
+let pageWords = { title: '', headings: '', body: '' };
+// what the editor gave the plugin for this page, to read it again
+let pageSource = '';
 
 const say = (text) => { status.textContent = text; };
 
@@ -164,9 +168,38 @@ function renderResults() {
 // while the author types in the box
 // one-click tags, in their own section above Save tags: the author's recent ones, or the site's
 // most used until they have some; never ones already on the page, headings, or unknown tags
-function renderSuggest() {
+// the page's title (its first heading), its other headings and its text, each counted once, without
+// its Metadata table; a space after every element, so words in separate blocks don't run together
+function wordsOf(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('.metadata').forEach((block) => block.remove());
+  const content = doc.querySelector('main') || doc.body;
+  content.querySelectorAll('*').forEach((node) => node.append(' '));
+  const [first, ...rest] = [...content.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+  const title = first?.tagName === 'H1' ? first : null;
+  const headings = title ? rest : [first, ...rest].filter(Boolean);
+  const text = headings.map((n) => n.textContent).join(' ');
+  [title, ...headings].forEach((n) => n?.remove());
+  return { title: title?.textContent || doc.title || '', headings: text, body: content.textContent };
+}
+
+// tags the page's own words point to, with why, best first; never added without a click
+function renderSuggested() {
+  const box = $('.tags-suggested');
+  const suggestions = TAB ? [] : suggestTags(taxonomy.tags, pageWords, selected);
+  box.hidden = !suggestions.length;
+  box.querySelector('ul').replaceChildren(...suggestions.map(({ tag, matches }) => el(
+    'li',
+    {},
+    el('button', { type: 'button', 'data-suggest': tag.id, title: `Add ${fullName(tag)}` }, `+ ${tag.name}`),
+    el('span', { class: 'tags-why' }, `matches ${matches.map((m) => `"${m.term.toLowerCase()}"${m.times > 1 ? ` (${m.times}×)` : ''}`).join(', ')}`),
+  )));
+  return suggestions.map((s) => s.tag.id);
+}
+
+function renderSuggest(already = []) {
   const box = $('.tags-suggest');
-  const usable = (id) => !selected.has(id) && taxonomy.byId.has(id)
+  const usable = (id) => !selected.has(id) && !already.includes(id) && taxonomy.byId.has(id)
     && !isHeading(taxonomy.byId.get(id));
   const mine = site && !TAB ? readRecent().filter(usable) : [];
   const ids = (mine.length ? mine : mostUsed(sheetRows).filter(usable)).slice(0, 6);
@@ -256,7 +289,7 @@ function render() {
     selectBtn.disabled = sameTags(picking, selected);
   }
   renderOptions();
-  renderSuggest();
+  renderSuggest(renderSuggested());
 
   chips.replaceChildren(...[...selected].map((id) => {
     const tag = taxonomy.byId.get(id);
@@ -439,12 +472,17 @@ let refreshing;
 function refresh() {
   refreshing ??= (async () => {
     try {
-      const [taxonomyRows, rows, sheet] = await Promise.all([
+      const [taxonomyRows, rows, sheet, page] = await Promise.all([
         readSheet(daFetch, site, TAXONOMY),
         readSheet(daFetch, site, SHEET),
         sheetState(daFetch, site, SHEET),
+        // the page as it is now, so suggestions follow what the author has written since
+        readPage(daFetch, site, pageSource),
       ]);
       sheetRows = rows;
+      const wordsBefore = JSON.stringify(pageWords);
+      if (page.html) pageWords = wordsOf(page.html);
+      const reworded = JSON.stringify(pageWords) !== wordsBefore;
       const text = JSON.stringify(taxonomyRows);
       const latest = readTags(rows, moved || url);
       const before = [...selected];
@@ -461,7 +499,7 @@ function refresh() {
       base = latest;
       if (!moved) saved = latest;
       // redraw only when needed: replacing the lists mid-click would lose the click
-      const redraw = changed || sheet !== state;
+      const redraw = changed || reworded || sheet !== state;
       state = sheet;
       if (changed) say('Updated with changes made in the Tags app or another tab since Tags opened.');
       if (redraw) render();
@@ -726,6 +764,8 @@ function initTab() {
     state = sheet;
     pageId = page.id;
     pageHasTagsRow = hasTagsRow(page.html);
+    pageWords = wordsOf(page.html);
+    pageSource = context.path;
     showPage(pageName(url, page.html));
     // no tags here, but this page was tagged at another address: it moved, so offer its tags,
     // unless another page has since taken that address
