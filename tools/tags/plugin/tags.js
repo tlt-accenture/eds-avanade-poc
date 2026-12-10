@@ -2,7 +2,7 @@
 import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, search, pageUrl, pageName, pagePath, readTags, writeTags, movedFrom, recordPage,
-  rebaseTags,
+  rebaseTags, isHeading, missingRequired,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, readPage, pageInfo, findPage, sheetState, publish,
@@ -55,6 +55,8 @@ let found = [];
 let active = -1;
 // the browse tab: the plugin's handle on it, or in the tab, nothing (it talks to window.opener)
 let browseTab = null;
+// Save tags was clicked with a required heading still empty: the reminder is showing
+let asking = false;
 
 const say = (text) => { status.textContent = text; };
 
@@ -70,6 +72,10 @@ function el(tag, attrs = {}, ...children) {
 // AEM's way of writing a tag: its namespace, then its path
 const fullName = (tag) => `${tag.namespace.name} : ${tag.path.join(' / ')}`;
 const ticks = () => picking || selected;
+// the tags authors can pick: not headings like Industry, which only group the tags inside them
+const pickable = () => taxonomy.tags.filter((tag) => !isHeading(tag));
+// "Industry", "Industry and Service", "Industry, Service and Topic"
+const names = (tags) => tags.map((t) => t.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
 // the columns on show: namespaces, then the tags inside each open tag that has any
 const shown = () => [
   taxonomy.namespaces,
@@ -112,9 +118,11 @@ function renderBrowser() {
       list.append(el(
         'li',
         { class: trail[depth] === node ? 'is-open' : undefined },
-        isNamespace ? '' : el('input', {
-          type: 'checkbox', 'data-id': node.id, checked: ticks().has(node.id), 'aria-label': `Tick ${node.name}`,
-        }),
+        // a heading only groups the tags inside it, so it can't be ticked
+        isNamespace ? '' : (isHeading(node) && el('span', { class: 'tags-nobox', title: `${node.name} is a heading: pick a tag inside it` }))
+          || el('input', {
+            type: 'checkbox', 'data-id': node.id, checked: ticks().has(node.id), 'aria-label': `Tick ${node.name}`,
+          }),
         row,
       ));
     });
@@ -123,7 +131,7 @@ function renderBrowser() {
 }
 
 function renderResults() {
-  const matches = search(taxonomy.tags, browseSearch.value);
+  const matches = search(pickable(), browseSearch.value);
   results.replaceChildren(...(matches.length
     ? matches.map((tag) => el('li', {}, checkbox(tag, [
       el('span', { class: 'tags-crumb' }, [tag.namespace.name, ...tag.path.slice(0, -1)].join(' › ')),
@@ -137,7 +145,7 @@ function renderResults() {
 function renderOptions() {
   const query = input.value.trim();
   const showing = Boolean(query) && document.activeElement === input;
-  found = showing ? search(taxonomy.tags, query) : [];
+  found = showing ? search(pickable(), query) : [];
   active = Math.min(active, found.length - 1);
   options.hidden = !showing;
   input.setAttribute('aria-expanded', String(showing));
@@ -221,10 +229,27 @@ function render() {
   }));
   $('.tags-none').hidden = selected.size > 0;
 
+  // a reminder, never a block: some pages don't fit a heading
+  const empty = missingRequired(taxonomy.tags, [...selected]);
+  const required = $('.tags-required');
+  required.textContent = empty.length
+    ? `${names(empty)} ${empty.length > 1 ? 'are' : 'is'} required: pick at least one${empty.length > 1 ? ' from each' : ''}.`
+    : '';
+  required.hidden = !empty.length;
+  if (!empty.length) asking = false;
+  const ask = $('.tags-ask');
+  ask.hidden = !asking;
+  ask.querySelector('p').textContent = asking
+    ? `This page has no ${names(empty)} tag yet. Save anyway, or add one first?`
+    : '';
+  const headings = [...selected].map((id) => taxonomy.byId.get(id))
+    .filter((tag) => tag && isHeading(tag));
+
   const unknown = [...selected].filter((id) => !taxonomy.byId.has(id)).length;
   renderStale();
   const warnings = [
     pageHasTagsRow && 'This page also has a Tags row in its Metadata table. That row wins over the tags saved here, so remove it from the page.',
+    headings.length && `${names(headings)} ${headings.length > 1 ? 'are headings' : 'is a heading'} now: remove ${headings.length > 1 ? 'them' : 'it'} and pick a tag from inside instead.`,
     unknown && `${unknown} tag${unknown > 1 ? 's are' : ' is'} no longer in the taxonomy (renamed or deleted). Remove ${unknown > 1 ? 'them' : 'it'}, or add ${unknown > 1 ? 'them' : 'it'} back in the Tags app.`,
   ].filter(Boolean);
   warning.textContent = warnings.join(' ');
@@ -406,7 +431,14 @@ function refresh() {
   return refreshing;
 }
 
-async function save() {
+async function save(anyway = false) {
+  if (!anyway && missingRequired(taxonomy.tags, [...selected]).length) {
+    asking = true;
+    render();
+    $('[data-action="save-anyway"]').focus();
+    return;
+  }
+  asking = false;
   saveBtn.disabled = true;
   say('Saving…');
   if (!(await checkStillHere())) {
@@ -462,6 +494,12 @@ root.addEventListener('click', (e) => {
   const row = e.target.closest('.tags-row');
   if (row) open(Number(row.dataset.depth), Number(row.dataset.index), false);
   if (e.target.closest('[data-action="save"]')) save();
+  if (e.target.closest('[data-action="save-anyway"]')) save(true);
+  if (e.target.closest('[data-action="add-one"]')) {
+    asking = false;
+    render();
+    input.focus();
+  }
   if (e.target.closest('[data-action="publish"]')) publishTags();
   if (e.target.closest('[data-action="browse"]')) openBrowse();
   if (e.target.closest('[data-action="cancel"]')) closeBrowse(false);

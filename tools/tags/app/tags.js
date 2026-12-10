@@ -3,7 +3,7 @@ import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import {
   parseTaxonomy, index, serializeTaxonomy, uniqueId, nameProblem, descendants, label, usage,
   pagesFor, pageLabel, pageUrl, pagePath, splitTags, writeTags, moveTags, recordPage, forgetPage,
-  PAGE_ID, mergeTagRows, removeTagRows, unknownTags,
+  PAGE_ID, mergeTagRows, removeTagRows, unknownTags, isHeading, isRequired, missingRequired,
 } from '../shared/taxonomy.js';
 import {
   readSheet, writeSheet, sheetState, publish, pageInfo, listPages, eachLimited,
@@ -145,6 +145,7 @@ function renderBrowser() {
         },
         el('span', { class: 'app-name' }, node.name),
         node.fresh ? el('span', { class: 'app-new' }, 'new') : '',
+        isHeading(node) ? el('span', { class: 'app-flag' }, isRequired(node) ? 'required' : 'heading') : '',
         count ? el('span', { class: 'app-count', 'aria-label': `${count} page${count > 1 ? 's' : ''}` }, String(count)) : '',
         node.children.length ? el('span', { class: 'app-more', 'aria-hidden': 'true' }, '›') : '',
       )));
@@ -274,7 +275,7 @@ function renderCheck() {
     ? el('span', { class: 'app-done' }, done)
     : el('button', { type: 'button', 'data-action': action, 'data-i': i }, text));
   const result = check && !check.running && (check.moved.length || check.gone.length
-    || check.unknown.length
+    || check.unknown.length || check.missing.length
     ? el(
       'ul',
       { class: 'app-check-list' },
@@ -301,6 +302,17 @@ function renderCheck() {
         ),
         fixButton('fix-unknown', i, 'Remove tag', u.done && '✓ Removed'),
       )),
+      // nothing to fix here: someone has to choose the tag, so each page opens in the editor
+      ...check.missing.map((m) => el(
+        'li',
+        { class: 'app-check-missing' },
+        el(
+          'details',
+          {},
+          el('summary', {}, `${m.name} is required: ${m.urls.length} page${m.urls.length > 1 ? 's have' : ' has'} no tag from it`),
+          el('ul', {}, ...m.urls.map((u) => el('li', {}, el('a', { href: editUrl(u), target: '_blank', rel: 'noopener' }, pageLabel(u))))),
+        ),
+      )),
     )
     : el('p', {}, check.checked === 1
       ? 'Checked 1 tagged page. It\'s still at its address, so its tags are fine.'
@@ -309,7 +321,7 @@ function renderCheck() {
     'div',
     { class: 'app-check' },
     el('h3', {}, 'Check tagged pages'),
-    el('p', { class: 'app-hint' }, 'Checks every tagged page. A page that moved can take its tags along; a deleted page\'s tags can be removed, and so can tags that are no longer in the taxonomy.'),
+    el('p', { class: 'app-hint' }, 'Checks every tagged page. A page that moved can take its tags along; a deleted page\'s tags can be removed, and so can tags that are no longer in the taxonomy. Pages missing a required heading are listed too.'),
     el('button', { type: 'button', 'data-action': 'check', disabled: Boolean(check?.running) }, 'Check pages'),
     check?.running ? el('p', { class: 'app-hint', role: 'status' }, check.text) : '',
     result || '',
@@ -344,6 +356,31 @@ function renderGuide() {
   );
 }
 
+// what authors can do with a tag: pick it, or (a heading, like Industry) only the tags inside it,
+// and whether every page needs one of those
+function renderKind(node) {
+  const heading = isHeading(node);
+  const box = (id, on, disabled, text, hint) => el(
+    'label',
+    { class: 'app-flag-option' },
+    el('input', {
+      type: 'checkbox', id, 'data-flag': id, checked: on, disabled,
+    }),
+    el('span', {}, el('strong', {}, text), el('span', { class: 'app-hint' }, hint)),
+  );
+  return el(
+    'fieldset',
+    { class: 'app-kind-options' },
+    el('legend', {}, 'For authors'),
+    box('heading', heading, !node.children.length && !heading, 'Heading', node.children.length || heading
+      ? `Authors pick the tags inside ${node.name}, not ${node.name} itself.`
+      : 'Add tags inside it first: a heading groups other tags.'),
+    box('required', isRequired(node), !heading, 'Required', heading
+      ? `Every page needs at least one tag from inside ${node.name}. The Tags plugin reminds authors.`
+      : 'Make it a heading first.'),
+  );
+}
+
 function renderDetails() {
   if (!selected) {
     renderGuide();
@@ -370,6 +407,7 @@ function renderDetails() {
       el('code', {}, node.fresh ? 'Set when you save' : node.id),
       el('p', { class: 'app-hint' }, 'Pages store this. It stays the same when you rename or move the tag.'),
     ) : '',
+    tag ? renderKind(node) : '',
     renderPages(node),
     tag ? renderMove(node) : '',
     tag ? renderMerge(node) : '',
@@ -687,7 +725,7 @@ async function publishTaxonomy() {
 
 async function runCheck() {
   check = {
-    running: true, text: 'Checking tagged pages…', moved: [], gone: [], unknown: [], checked: 0,
+    running: true, text: 'Checking tagged pages…', moved: [], gone: [], unknown: [], missing: [], checked: 0,
   };
   render();
   try {
@@ -735,8 +773,14 @@ async function runCheck() {
     const saved = parseTaxonomy(await readSheet(daFetch, site, TAXONOMY));
     const live = tagRows.filter((row) => !gone.some((g) => g.url === row.URL));
     const unknown = unknownTags(live, saved.byId);
+    // tagged pages that leave a required heading empty
+    const unfilled = saved.tags.filter(isRequired).map((heading) => ({
+      name: heading.name,
+      urls: live.filter((row) => missingRequired([heading], splitTags(row.Tags)).length)
+        .map((row) => row.URL).sort(),
+    })).filter((m) => m.urls.length);
     check = {
-      running: false, moved, gone, unknown, checked: urls.length,
+      running: false, moved, gone, unknown, missing: unfilled, checked: urls.length,
     };
   } catch (error) {
     check = null;
@@ -853,6 +897,22 @@ root.addEventListener('click', (e) => {
 });
 
 root.addEventListener('change', (e) => {
+  const { flag } = e.target.dataset;
+  if (flag) {
+    const node = selected;
+    const on = e.target.checked;
+    remember(`${on ? 'make' : 'stop making'} ${node.name} ${flag === 'heading' ? 'a heading' : 'required'}`);
+    typing = null;
+    if (flag === 'heading') {
+      node.extra.Heading = on ? 'yes' : '';
+      if (!on) node.extra.Required = '';
+    } else node.extra.Required = on ? 'yes' : '';
+    changed();
+    say(flag === 'heading'
+      ? `${node.name} is ${on ? 'now a heading: authors pick the tags inside it' : 'a tag authors can pick again'}`
+      : `${node.name} is ${on ? 'now required on every page' : 'no longer required'}`);
+    return;
+  }
   if (e.target.id === 'move-to') {
     $('[data-action="move"]').disabled = busy || moveTargets[Number(e.target.value)] === selected.parent;
   }

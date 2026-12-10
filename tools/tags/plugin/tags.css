@@ -481,3 +481,55 @@ input[type="search"] {
   margin: 0;
   color: var(--tags-muted);
 }
+
+/* a heading has no checkbox; the space keeps its row lined up with the others */
+.tags-nobox {
+  flex: none;
+  width: 13px;
+}
+
+/* a required heading the page leaves empty: a reminder, not a block */
+.tags-required {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: light-dark(#8a4b00, #ffc27a);
+
+  &::before {
+    content: "● ";
+  }
+}
+
+.tags-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: var(--tags-warn);
+
+  &[hidden] {
+    display: none;
+  }
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  button {
+    font: inherit;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--tags-accent);
+    color: var(--tags-accent);
+    background: var(--tags-surface);
+    cursor: pointer;
+
+    &[data-action="add-one"] {
+      color: var(--tags-on-accent);
+      background: var(--tags-accent);
+    }
+  }
+}

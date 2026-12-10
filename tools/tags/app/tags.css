@@ -343,6 +343,7 @@ textarea {
 }
 
 .app-new,
+.app-flag,
 .app-count {
   flex: none;
   padding: 0 6px;
@@ -353,6 +354,12 @@ textarea {
 
 .app-more {
   flex: none;
+}
+
+/* a heading, or a required one, at a glance in the columns */
+.app-flag {
+  font-style: italic;
+  border-style: dashed;
 }
 
 .app-add {
@@ -560,4 +567,52 @@ textarea {
   padding: 8px 10px;
   border-radius: 4px;
   background: var(--app-warn);
+}
+
+/* who can pick a tag, and whether every page needs one from inside it */
+.app-kind-options {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 4px;
+
+  legend {
+    padding-inline: 4px;
+    font-weight: 600;
+  }
+}
+
+.app-kind-options .app-flag-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: normal;
+
+  input {
+    margin: 3px 0 0;
+    accent-color: var(--app-accent);
+  }
+
+  > span {
+    display: grid;
+  }
+}
+
+.app-check-missing {
+  display: block;
+
+  summary {
+    cursor: pointer;
+  }
+
+  ul {
+    margin: 4px 0 0;
+    padding-inline-start: 18px;
+  }
+
+  a {
+    color: var(--app-accent);
+  }
 }

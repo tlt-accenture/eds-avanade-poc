@@ -124,6 +124,20 @@ export function nameProblem(name, siblings, self) {
 export const descendants = (node) => node.children
   .flatMap((child) => [child, ...descendants(child)]);
 
+// A heading only groups other tags (Industry): authors pick what's inside it, not the heading.
+// A required heading needs at least one of those on every page. Both are taxonomy columns, kept
+// as "yes", so Adobe's app leaves them alone.
+const yes = (value) => /^(yes|true|x|1)$/i.test(String(value ?? '').trim());
+export const isHeading = (tag) => yes(tag.extra?.Heading);
+export const isRequired = (tag) => isHeading(tag) && yes(tag.extra?.Required);
+
+// the required headings a page's tags leave empty
+export function missingRequired(tags, ids) {
+  const picked = new Set(ids);
+  return tags.filter(isRequired)
+    .filter((heading) => !descendants(heading).some((tag) => picked.has(tag.id)));
+}
+
 export const label = (tag) => tag.path.join(' › ');
 
 export function search(tags, query) {

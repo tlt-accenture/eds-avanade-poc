@@ -188,3 +188,15 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: the bar stays pinned while scrolling; the
   trail reads well on narrow screens; the green Live pill and the message highlight; Move and
   Merge disabled as described.
+- **Headings and required headings** (2026-12-10, Tracy; Part 3 #2 of the plan, "required groups").
+  Ticking a grouping tag like Industry says nothing about a page, so a tag with tags inside it can
+  be marked a **Heading** (authors pick only what's inside it), and a heading can be marked
+  **Required** (every page needs at least one tag from inside it; the heading itself doesn't
+  count). Set in a "For authors" box in the details panel, undoable; stored as Heading and Required
+  columns ("yes") that Adobe's app ignores. Headings show a label in the columns. Check pages lists
+  tagged pages missing each required heading, linked to the editor: there's nothing to fix
+  automatically, since someone has to choose the tag. Pages with no tags at all aren't listed yet:
+  listing every page would also catch nav, footer, fragments and other non-pages, which differ per
+  site, so that would need a setting.
+
+  Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: Topic marked a heading and required.

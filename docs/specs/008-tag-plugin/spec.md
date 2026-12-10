@@ -154,3 +154,12 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: the type-ahead, pills and folder; the
   browse columns opening on the whole row; Select bringing the picks back and Save tags turning on;
   Cancel leaving the pills alone.
+- **Headings and required headings** (2026-12-10, with the app's change). A heading has no
+  checkbox in the browse columns (its row still opens) and isn't in the type-ahead or the browse
+  search. While the page has no tag from a required heading, "Industry is required: pick at least
+  one." shows under the pills. **Save tags** then asks "Save anyway, or add one first?" (Add one
+  goes to the search box): a reminder, not a block, as Tracy chose, since some pages don't fit a
+  heading. A page already tagged with a heading gets a warning to pick a tag from inside it.
+
+  Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: the reminder, Save anyway / Add one, and
+  Topic left out of the search and the checkboxes.
