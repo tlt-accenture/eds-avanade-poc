@@ -46,6 +46,10 @@ Modeled on AEM's Tags field in page properties:
   matching tags written AEM's way (`Avanade : Industry / Healthcare`), the likeliest first, with
   ✓ on the page's own. Click one, or use the arrow keys and Enter, to add it, or take it off if it
   was on. The page's tags show below as pills with the full path and ×.
+- **Recently used:** a section above **Save tags** offers up to six one-click tags: the ones this
+  author added in their recent saves, newest first (remembered in their browser, for each site), or
+  the site's most used tags until they have some. Never tags already on the page, headings, or tags
+  no longer in the taxonomy.
 - **Headings and required headings:** a heading like Industry can't be ticked (it has no checkbox
   and isn't in the search), only the tags inside it. While a page has no tag from a required
   heading, a reminder says so under the pills, and **Save tags** asks "Save anyway, or add one
