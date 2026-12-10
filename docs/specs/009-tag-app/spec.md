@@ -200,3 +200,10 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   site, so that would need a setting.
 
   Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: Topic marked a heading and required.
+- **Keywords and More actions** (2026-12-10, with the plugin's suggested tags). A one-line Keywords
+  field under Description holds other words for a tag, separated by commas, for the plugin's
+  suggestions; saved as a Keywords column; not shown for namespaces or headings, which can't be
+  picked. To keep the details panel short, Move, Merge and Delete fold into **More actions**,
+  which remembers whether it's open and opens while a merge or delete confirmation is showing.
+
+  Tested in EW on `tags-sandbox` (2026-12-10), by Tracy.
