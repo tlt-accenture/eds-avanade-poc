@@ -19,9 +19,9 @@ fresh, private repo made from `adobe/aem-boilerplate` (`accenture-eds/tags-sandb
 Three sheets, kept together in a `/tagging/` folder in EW (each can be moved; see Settings):
 
 - **Taxonomy:** `/tagging/taxonomy.json`, in the columns Adobe's Tags app writes (Namespace /
-  Category / Tag / Description) plus an **ID** column, and **Heading** and **Required** (`yes`) for
-  headings. Columns a site adds are kept. Adobe's app can still open and edit it, when pointed at
-  this location.
+  Category / Tag / Description) plus an **ID** column, **Heading** and **Required** (`yes`) for
+  headings, and **Keywords** for suggestions. Columns a site adds are kept. Adobe's app can still
+  open and edit it, when pointed at this location.
 - **IDs, not names:** pages store each tag's ID, e.g. `avanade:industry/healthcare`. The app writes
   every tag's ID into the sheet when it saves, and a new tag gets its ID from its name at its first
   save. After that the ID never changes, so renaming or moving a tag doesn't break pages. Until the
@@ -46,6 +46,10 @@ Modeled on AEM's Tags field in page properties:
   matching tags written AEM's way (`Avanade : Industry / Healthcare`), the likeliest first, with
   ✓ on the page's own. Click one, or use the arrow keys and Enter, to add it, or take it off if it
   was on. The page's tags show below as pills with the full path and ×.
+- **Suggested for this page:** tags whose name or keywords appear in the page's title, headings or
+  text, as whole words (plurals count), best first, up to five, each with why ("matches "hospital"
+  (2×)"). Not descriptions, tags already on the page, or headings. It updates when the author comes
+  back to Tags after writing more. Nothing is added without a click.
 - **Recently used:** a section above **Save tags** offers up to six one-click tags: the ones this
   author added in their recent saves, newest first (remembered in their browser, for each site), or
   the site's most used tags until they have some. Never tags already on the page, headings, or tags
@@ -93,6 +97,10 @@ Modeled on AEM's Tags field in page properties:
   delete. Names can't repeat among siblings or contain `:` `/` `,`. **Undo** (or Ctrl+Z / ⌘Z outside
   a text field) takes back the last unsaved change, one at a time; typing in one field is one
   change. Saving clears it.
+- **Keywords:** other words for a tag, separated by commas (Healthcare: hospital, patient care), so
+  the plugin can suggest it when a page uses them. Not for namespaces or headings.
+- **More actions:** Move, Merge and Delete are folded into **More actions**, which opens with one
+  click and stays open while moving between tags.
 - **For authors:** a tag with tags inside it can be a **Heading**, which only groups them (like
   Industry: authors pick Healthcare, not Industry). A heading can also be **Required**: every page
   needs at least one tag from inside it, and the plugin reminds authors. Headings show a small

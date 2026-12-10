@@ -616,3 +616,23 @@ textarea {
     color: var(--app-accent);
   }
 }
+
+/* move, merge and delete, folded away until wanted */
+.app-more-actions {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--app-line);
+
+  summary {
+    width: fit-content;
+    padding: 4px 0;
+    font-weight: 600;
+    color: var(--app-accent);
+    cursor: pointer;
+  }
+}
+
+/* a little room after the description box */
+.app-details label[for="keywords"] {
+  margin-top: 8px;
+}

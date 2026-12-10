@@ -209,6 +209,46 @@ export function usage(rows) {
   return pages;
 }
 
+// Suggested tags: a tag's name and its keywords (a Keywords column, commas between) looked for
+// as whole words in the page, so "AI" doesn't match "certain". A word also matches its plural
+// ("hospital", "hospitals"), and a plural tag its singular ("Events", "event"). A match in the
+// title counts three times, in a heading twice. Never headings, or the tags in `skip`.
+export const keywords = (tag) => String(tag.extra?.Keywords ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+const words = (text) => String(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+const forms = (word) => {
+  const all = [word, `${word}s`, `${word}es`];
+  if (word.endsWith('y')) all.push(`${word.slice(0, -1)}ies`);
+  if (word.length > 4 && word.endsWith('s')) all.push(word.slice(0, -1));
+  return all;
+};
+const count = (text, term) => {
+  const want = words(term).map(forms);
+  if (!want.length) return 0;
+  let n = 0;
+  for (let i = 0; i + want.length <= text.length; i += 1) {
+    if (want.every((ok, j) => ok.includes(text[i + j]))) n += 1;
+  }
+  return n;
+};
+
+export function suggestTags(tags, page, skip = new Set(), max = 5) {
+  const parts = [[words(page.title), 3], [words(page.headings), 2], [words(page.body), 1]];
+  const scored = tags.filter((tag) => !skip.has(tag.id) && !isHeading(tag)).map((tag) => {
+    const matches = [tag.name, ...keywords(tag)].map((term) => {
+      const found = parts.map(([text, weight]) => [count(text, term), weight]);
+      return {
+        term,
+        times: found.reduce((sum, [n]) => sum + n, 0),
+        score: found.reduce((sum, [n, weight]) => sum + n * weight, 0),
+      };
+    }).filter((m) => m.times);
+    return { tag, matches, score: matches.reduce((sum, m) => sum + m.score, 0) };
+  });
+  return scored.filter((s) => s.score)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, max);
+}
+
 // an author's recent tags, newest first: the ones just added go to the front, once each
 export function rememberRecent(recent, added, keep = 20) {
   return [...new Set([...added, ...recent])].slice(0, keep);

@@ -173,3 +173,15 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   since you pick and then save. Dashed and with a +, so they don't read as the page's tags.
 
   Tested in EW on `tags-sandbox` (2026-12-10), by Tracy.
+- **Suggested tags** (2026-12-10; Part 3 #6 of the plan: word matching with keywords, not AI). A
+  "Suggested for this page" section above Recently used, as Tracy chose: tags whose name or
+  Keywords appear in the page's title, other headings or text (not its Metadata table), as whole
+  words, so "AI" doesn't match "certain"; a word matches its plural and a plural tag its singular.
+  A match in the title counts three times, in a heading twice; up to five, best first, each with
+  why. Descriptions aren't matched (Tracy): they're sentences, and their common words would
+  suggest poorly. Never tags already on the page or headings, and never added without a click.
+  The page is read when Tags opens and again on catch-up, so suggestions follow what the author
+  writes. Recently used leaves out a suggested tag, so it isn't offered twice. Built so AI
+  suggestions could be added later as an optional extra.
+
+  Tested in EW on `tags-sandbox` (2026-12-10), by Tracy.

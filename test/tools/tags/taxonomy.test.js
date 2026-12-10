@@ -3,7 +3,7 @@ import {
   slug, parseTaxonomy, label, search, pageUrl, splitTags, readTags, writeTags,
   index, serializeTaxonomy, uniqueId, nameProblem, usage, pagesFor, pageName, pageLabel,
   pagePath, moveTags, movedFrom, recordPage, forgetPage, mergeTagRows, rebaseTags, removeTagRows,
-  unknownTags, isHeading, isRequired, missingRequired, rememberRecent, mostUsed,
+  unknownTags, isHeading, isRequired, missingRequired, rememberRecent, mostUsed, suggestTags,
 } from '../../../tools/tags/shared/taxonomy.js';
 
 // the site's taxonomy as Adobe's Tags app saves it
@@ -357,5 +357,40 @@ describe('recently used and most used tags', () => {
       { URL: '/c', Tags: 't:z, t:y, t:x' },
     ];
     expect(mostUsed(rows)).to.deep.equal(['t:y', 't:x', 't:z']);
+  });
+});
+
+describe('suggesting tags from the page', () => {
+  const { tags } = parseTaxonomy([
+    { Namespace: 'Site', Category: '', Tag: '' },
+    {
+      Namespace: '', Category: '', Tag: 'Industry', ID: 's:industry', Heading: 'yes', Keywords: 'industry',
+    },
+    {
+      Namespace: '', Category: 'Industry', Tag: 'Healthcare', ID: 's:health', Keywords: 'hospital, patient care',
+    },
+    { Namespace: '', Category: 'Industry', Tag: 'Retail', ID: 's:retail' },
+    { Namespace: '', Category: '', Tag: 'AI', ID: 's:ai' },
+    { Namespace: '', Category: '', Tag: 'Events', ID: 's:events' },
+    { Namespace: '', Category: '', Tag: 'News', ID: 's:news' },
+  ]);
+  const page = {
+    title: 'How hospitals use AI',
+    headings: 'Better patient care',
+    body: 'A certain hospital opened a new ward for patient care. One event, retailers and the industry.',
+  };
+  const found = suggestTags(tags, page);
+  const reasons = (id) => found.find((s) => s.tag.id === id)?.matches.map((m) => `${m.term} ${m.times}`);
+
+  it('matches names and keywords as whole words, with plurals', () => {
+    expect(reasons('s:health')).to.deep.equal(['hospital 2', 'patient care 2']);
+    expect(reasons('s:ai')).to.deep.equal(['AI 1']);
+    expect(reasons('s:events')).to.deep.equal(['Events 1']);
+  });
+
+  it('leaves out headings, near-misses and skipped tags', () => {
+    // Industry is a heading; "retailers" isn't "Retail"; "new" isn't "News"; "certain" has no "AI"
+    expect(found.map((s) => s.tag.id)).to.deep.equal(['s:health', 's:ai', 's:events']);
+    expect(suggestTags(tags, page, new Set(['s:health'])).map((s) => s.tag.id)).to.deep.equal(['s:ai', 's:events']);
   });
 });
