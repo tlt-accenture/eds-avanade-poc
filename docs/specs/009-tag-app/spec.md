@@ -157,3 +157,34 @@ undo, and checks for pages whose tags are missing from the taxonomy across the w
   pointing bulk metadata at it, a tag added in the app and saved on the home page with the plugin
   went only to the `/tagging/` sheets, and the home page's head carried it; the root sheets stayed
   untouched.
+- **One pinned toolbar** (2026-12-10, from Tracy's testing: Close, Undo, Save, Publish and the
+  status message were hard to find, top right or scrolled out of view). A bar under the title stays
+  in view while the page scrolls and answers three questions in one row:
+  - **Where you are:** a trail (`All tags › Avanade › Service › Cloud`) replaces the ✕ Close
+    button, which read as closing the panel rather than starting the navigation over. **All tags**
+    goes back to the overview and Check pages; each step goes back to that level; Esc still works.
+    Like a file browser's path bar, and AEM's tag console.
+  - **What state the changes are in:** a pill that stays (**● N unsaved changes** on orange,
+    **Saved · not live yet**, a green **✓ Live**, **⚠ Changed elsewhere**). It sits in a space of
+    one width, so the bar doesn't reflow as the state changes, but the pill fits its text.
+  - **What just happened,** right under the buttons it answers, kept short since the pill carries
+    the lasting state (**✓ Saved**, **Undid: delete AI**, **Moved under Service**). It's
+    semi-bold, green when done, and highlighted for about two seconds when it appears (no fade with
+    reduced motion turned on): noticed when it happens, then quiet. No border or lasting
+    background, which would read as a control or be learned and ignored. A failed save or publish
+    goes to the full-width warning line instead. The message's line keeps its space, so the bar
+    never changes height and the page below doesn't jump.
+
+  Sized for EW's smallest intended screen, about 1024px (a small laptop with display scaling, or a
+  split window; EW's docs name no minimum, and EW is a desktop and laptop tool, not a phone one).
+  Below that the trail takes its own row whenever it can't fit on one line beside the buttons, the
+  status and buttons wrap together, and a wrapped trail keeps the › at the end of the line.
+- **Buttons are off when there's nothing to do** (2026-12-10, Tracy): Move until another place is
+  picked (the picker starts on where the tag is); while Merge writes to EW its button reads
+  **Merging…** and it and Cancel are off; Move, Merge…, Undo and Save are off while a save or
+  merge is being written. Disabled buttons in the details panel dim like the toolbar's (they didn't).
+  Move itself is instant (Save writes it), so it has no in-progress state.
+
+  Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: the bar stays pinned while scrolling; the
+  trail reads well on narrow screens; the green Live pill and the message highlight; Move and
+  Merge disabled as described.

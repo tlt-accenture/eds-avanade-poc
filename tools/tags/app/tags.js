@@ -20,6 +20,8 @@ const $ = (selector) => root.querySelector(selector);
 const browser = $('.app-browser');
 const details = $('.app-details');
 const status = $('.app-status');
+const trailBar = $('.app-trail');
+const stateLine = $('.app-state');
 const warning = $('.app-warning');
 const undoBtn = $('[data-action="undo"]');
 const saveBtn = $('[data-action="save"]');
@@ -59,17 +61,23 @@ const cloneTree = (nodes) => nodes.map(({
 }));
 // while Save or Merge writes the taxonomy, catching up would take our write for someone else's
 let busy = false;
-const run = async (fn) => {
-  busy = true;
-  try {
-    await fn();
-  } finally {
-    busy = false;
-  }
-};
 const countMissing = (rows) => rows.filter((row) => String(row.Tag ?? '').trim() && !String(row.ID ?? '').trim()).length;
 
-const say = (text) => { status.textContent = text; };
+// what just happened, kept short: the status pill already says unsaved, not live yet or live
+let failure = '';
+// a new message is highlighted for a moment, so it's noticed; ✓ marks one that's done
+const say = (text) => {
+  status.dataset.kind = text.startsWith('✓') ? 'done' : 'info';
+  status.replaceChildren(...(text ? [Object.assign(document.createElement('span'), { textContent: text })] : []));
+  status.classList.remove('is-new');
+  if (text) requestAnimationFrame(() => status.classList.add('is-new'));
+  failure = '';
+};
+// a failed save or publish is an alert, in the full-width line under the bar
+const fail = (text) => {
+  status.textContent = '';
+  failure = text;
+};
 const isNamespace = (node) => !node.namespace;
 const pageCount = (node) => used.get(node.id)?.size || 0;
 const siblingsOf = (node) => (node.parent ? node.parent.children : tax.namespaces);
@@ -186,7 +194,8 @@ function renderMove(node) {
     { class: 'app-move' },
     el('label', { for: 'move-to' }, 'Move under'),
     picker,
-    el('button', { type: 'button', 'data-action': 'move' }, 'Move'),
+    // the picker starts on where the tag is now: nothing to move until another place is picked
+    el('button', { type: 'button', 'data-action': 'move', disabled: busy || moveTargets.includes(node.parent) }, 'Move'),
   );
 }
 
@@ -213,8 +222,10 @@ function renderMerge(node) {
       'div',
       { class: 'app-confirm', role: 'alert' },
       el('p', {}, text),
-      el('button', { type: 'button', class: 'app-danger', 'data-action': 'confirm-merge' }, 'Merge'),
-      el('button', { type: 'button', 'data-action': 'cancel-merge' }, 'Cancel'),
+      el('button', {
+        type: 'button', class: 'app-danger', 'data-action': 'confirm-merge', disabled: busy,
+      }, busy ? 'Merging…' : 'Merge'),
+      el('button', { type: 'button', 'data-action': 'cancel-merge', disabled: busy }, 'Cancel'),
     );
   }
   const picker = el('select', { id: 'merge-into' }, ...mergeTargets.map((target, i) => el(
@@ -227,7 +238,7 @@ function renderMerge(node) {
     { class: 'app-move' },
     el('label', { for: 'merge-into' }, 'Merge into'),
     picker,
-    el('button', { type: 'button', 'data-action': 'merge' }, 'Merge…'),
+    el('button', { type: 'button', 'data-action': 'merge', disabled: busy }, 'Merge…'),
     el('p', { class: 'app-hint' }, `For duplicates, like "AI" and "Artificial Intelligence": pages tagged ${node.name} get the other tag instead, and ${node.name} is removed.`),
   );
 }
@@ -341,14 +352,7 @@ function renderDetails() {
   const node = selected;
   const tag = !isNamespace(node);
   details.replaceChildren(
-    el(
-      'div',
-      { class: 'app-details-top' },
-      el('p', { class: 'app-kind' }, tag ? 'Tag' : 'Namespace'),
-      el('button', {
-        type: 'button', class: 'app-close', 'data-action': 'close', title: 'Back to the overview and Check pages (Esc)',
-      }, '✕ Close'),
-    ),
+    el('p', { class: 'app-kind' }, tag ? 'Tag' : 'Namespace'),
     el('h2', {}, nameOf(node)),
     el('label', { for: 'name' }, 'Name'),
     el('p', { id: 'name-help', class: 'app-hint' }, tag ? 'What authors see in the Tags plugin.' : 'Authors see it as a heading over its tags in the Tags plugin.'),
@@ -373,7 +377,38 @@ function renderDetails() {
   );
 }
 
+// "All tags" starts the navigation over, back to the overview and Check pages; each step after it
+// goes back to that level
+function renderTrail() {
+  const steps = selected ? trailOf(selected) : [];
+  const crumb = (text, data, current) => el('li', {}, current
+    ? el('span', { 'aria-current': 'location' }, text)
+    : el('button', { type: 'button', ...data }, text));
+  trailBar.replaceChildren(el(
+    'ol',
+    {},
+    crumb('All tags', { 'data-action': 'close', title: 'Back to the overview and Check pages (Esc)' }, !steps.length),
+    ...steps.map((node, i) => crumb(node.name, { 'data-step': i }, i === steps.length - 1)),
+  ));
+}
+
+// what state the changes are in, so the author always knows whether to save or publish
+function renderState() {
+  const changes = undoSteps.length;
+  const [kind, text] = [
+    conflict && ['conflict', '⚠ Changed elsewhere'],
+    dirty && ['unsaved', `● ${changes ? `${changes} unsaved change${changes > 1 ? 's' : ''}` : 'Unsaved changes'}`],
+    missingIds && ['unsaved', '● Save to write in tag IDs'],
+    (state === 'pending' || tagsPending) && ['saved', 'Saved · not live yet'],
+    state === 'live' && ['live', '✓ Live'],
+    ['none', 'Nothing saved yet'],
+  ].find(Boolean);
+  stateLine.dataset.state = kind;
+  stateLine.replaceChildren(el('span', {}, text));
+}
+
 function buttons() {
+  renderState();
   undoBtn.disabled = !undoSteps.length || busy;
   undoBtn.title = undoSteps.length ? `Undo: ${undoSteps.at(-1).label} (Ctrl+Z or ⌘Z)` : 'Nothing to undo since the last save';
   saveBtn.disabled = !daFetch || conflict || Boolean(problem)
@@ -388,6 +423,7 @@ function render() {
   const focusId = active?.id;
 
   renderBrowser();
+  renderTrail();
   // a deep tag adds columns past the edge: show the newest when the selection changes
   if (selected !== scrolledFor) {
     scrolledFor = selected;
@@ -403,6 +439,7 @@ function render() {
   }
 
   const warnings = [
+    failure,
     conflict && 'Someone changed the taxonomy since you opened it, maybe in Adobe\'s Tags app. Reload this app to get their changes, then make yours again: saving now would overwrite theirs.',
     tax.duplicates.length && `Two tags share an ID (${tax.duplicates.map((t) => t.id).join(', ')}). Fix one of them in the sheet, so pages point at the right tag.`,
   ].filter(Boolean);
@@ -446,7 +483,7 @@ function undo() {
   mergeInto = null;
   problem = '';
   render();
-  say(`Undid: ${step.label}.`);
+  say(`Undid: ${step.label}`);
 }
 
 function select(node) {
@@ -496,6 +533,7 @@ function rename(input) {
     dirty = true;
     tax = index(tax.namespaces);
     renderBrowser();
+    renderTrail();
     details.querySelector('h2').textContent = nameOf(selected);
   }
   buttons();
@@ -514,7 +552,7 @@ function move() {
   siblingsOf(selected).splice(siblingsOf(selected).indexOf(selected), 1);
   target.children.push(selected);
   changed();
-  say(`Moved to ${nameOf(target)}. Its ID stays the same, so pages still match it.`);
+  say(`Moved under ${nameOf(target)}`);
 }
 
 function remove() {
@@ -527,7 +565,7 @@ function remove() {
   selected = node.parent || null;
   confirming = false;
   changed();
-  say(`Deleted ${node.name}. Save to keep the change${pages ? ` and remove it from ${pages} page${pages > 1 ? 's' : ''}` : ''}.`);
+  say(`Deleted ${node.name}${pages ? ` · Save also removes it from ${pages} page${pages > 1 ? 's' : ''}` : ''}`);
 }
 
 // after the taxonomy is saved, so a failure leaves pages on a tag the plugin flags, and Save
@@ -575,9 +613,9 @@ async function save() {
     state = 'pending';
     tax = index(tax.namespaces);
     const cleaned = await removeDeleted();
-    say(`Saved${cleaned ? `, and removed deleted tags from ${cleaned} page${cleaned > 1 ? 's' : ''}` : ''}. The Tags plugin sees the changes now; Publish makes them live on the site.`);
+    say(`✓ Saved${cleaned ? ` · removed from ${cleaned} page${cleaned > 1 ? 's' : ''}` : ''}`);
   } catch (error) {
-    say(error.message);
+    fail(error.message);
   }
   render();
 }
@@ -625,9 +663,9 @@ async function merge() {
     selected = into;
     mergeInto = null;
     undoSteps = [];
-    say(`Merged ${from.name} into ${into.name}${retagged ? `: ${retagged} page${retagged > 1 ? 's' : ''} retagged` : ''}. Click Publish to make it live on the site.`);
+    say(`✓ Merged ${from.name} into ${into.name}${retagged ? ` · ${retagged} page${retagged > 1 ? 's' : ''} retagged` : ''}`);
   } catch (error) {
-    say(error.message);
+    fail(error.message);
   }
   render();
 }
@@ -640,9 +678,9 @@ async function publishTaxonomy() {
     if (tagsPending) await publish(daFetch, site, SHEET);
     state = 'live';
     tagsPending = false;
-    say('Published.');
+    say('✓ Published');
   } catch (error) {
-    say(error.message);
+    fail(error.message);
   }
   render();
 }
@@ -702,7 +740,7 @@ async function runCheck() {
     };
   } catch (error) {
     check = null;
-    say(error.message);
+    fail(error.message);
   }
   render();
 }
@@ -732,7 +770,7 @@ async function fix(kind, i) {
     item.done = true;
     tagsPending = true;
   } catch (error) {
-    say(error.message);
+    fail(error.message);
   }
   render();
 }
@@ -741,12 +779,24 @@ async function publishTagChanges() {
   try {
     await publish(daFetch, site, SHEET);
     tagsPending = false;
-    say('Published the tag changes.');
+    say('✓ Published the tag changes');
   } catch (error) {
-    say(error.message);
+    fail(error.message);
   }
   render();
 }
+
+// while it runs, the buttons that would start another change are off
+const run = async (fn) => {
+  busy = true;
+  render();
+  try {
+    await fn();
+  } finally {
+    busy = false;
+    render();
+  }
+};
 
 // back to the overview, where Check pages is; unsaved edits stay
 function close() {
@@ -791,6 +841,8 @@ root.addEventListener('click', (e) => {
   }
   if (action === 'confirm-merge') run(merge);
   if (action === 'close') close();
+  const step = e.target.closest('[data-step]');
+  if (step) select(trailOf(selected)[Number(step.dataset.step)]);
   if (action === 'undo') undo();
   if (action === 'save') run(save);
   if (action === 'publish') publishTaxonomy();
@@ -801,6 +853,9 @@ root.addEventListener('click', (e) => {
 });
 
 root.addEventListener('change', (e) => {
+  if (e.target.id === 'move-to') {
+    $('[data-action="move"]').disabled = busy || moveTargets[Number(e.target.value)] === selected.parent;
+  }
   if (e.target.dataset.action !== 'children') return;
   withChildren = e.target.checked;
   render();
@@ -872,7 +927,7 @@ async function catchUp() {
         || null;
       confirming = false;
       mergeInto = null;
-      say('Updated with changes made elsewhere since the app opened (in the taxonomy sheet or another tab).');
+      say('↻ Updated with changes made elsewhere');
     }
     tagRows = sheet;
     used = usage(sheet);
@@ -920,10 +975,9 @@ window.addEventListener('beforeunload', (e) => {
     used = usage(sheet);
     state = sheetStatus;
     missingIds = countMissing(rows);
-    if (missingIds) say(`${missingIds} tag${missingIds > 1 ? 's don\'t' : ' doesn\'t'} have a fixed ID in the sheet yet. Save to write the IDs in, so renaming or moving tags never breaks pages.`);
-    else if (state === 'pending') say('Saved changes to the taxonomy aren\'t live yet. Publish makes them live.');
+    if (missingIds) say(`${missingIds} tag${missingIds > 1 ? 's have' : ' has'} no fixed ID yet: Save writes ${missingIds > 1 ? 'them' : 'it'} in`);
   } catch (error) {
-    say(error.message);
+    fail(error.message);
   }
   render();
   root.removeAttribute('aria-busy');

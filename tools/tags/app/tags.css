@@ -11,6 +11,9 @@
   --app-on-accent: light-dark(#fff, #001942);
   --app-warn: light-dark(#fff4e0, #3a2a12);
   --app-danger: light-dark(#c71000, #ff9990);
+  --app-ok: light-dark(#19692c, #8ddca0);
+  --app-ok-bg: light-dark(#e3f4e6, #133a1f);
+  --app-note-bg: light-dark(#e6efff, #16294a);
 }
 
 * {
@@ -50,13 +53,102 @@ textarea {
 .app-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  align-items: baseline;
+  gap: 4px 12px;
 
   h1 {
     margin: 0;
     font-size: 20px;
+  }
+}
+
+/* where you are, what state your changes are in, and what you can do: one bar that stays in view */
+.app-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 16px;
+  margin: 0 -24px;
+  padding: 10px 24px;
+  border-block: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.app-trail {
+  /* the whole trail on one line: when it can't fit beside them, the status and buttons wrap to a
+     row of their own */
+  flex: 1 1 max-content;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 34px;
+
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* the › ends a line rather than starting the next one */
+  li:not(:last-child)::after {
+    content: '›';
+    padding-inline: 6px;
+    color: var(--app-muted);
+  }
+
+  button {
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 4px;
+    color: var(--app-accent);
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--app-raised);
+    }
+  }
+
+  [aria-current] {
+    padding: 2px 4px;
+    font-weight: 600;
+  }
+}
+
+.app-state {
+  /* the same space for every state, so the bar keeps its shape as the status changes; the pill
+     inside fits its text */
+  min-width: 12.5em;
+  margin: 0;
+  font-size: 13px;
+  text-align: end;
+
+  span {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    color: var(--app-muted);
+    background: var(--app-raised);
+  }
+
+  &[data-state="unsaved"] span,
+  &[data-state="conflict"] span {
+    color: var(--app-text);
+    background: var(--app-warn);
+  }
+
+  &[data-state="live"] span {
+    color: var(--app-ok);
+    background: var(--app-ok-bg);
   }
 }
 
@@ -65,6 +157,16 @@ textarea {
   color: var(--app-muted);
   font-family: ui-monospace, monospace;
   font-size: 12px;
+}
+
+/* the status and the buttons it is about stay together, on the right */
+.app-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+  margin-inline-start: auto;
 }
 
 .app-actions {
@@ -91,13 +193,56 @@ textarea {
   }
 }
 
+/* what just happened, under the buttons; it never widens the group, it wraps within it */
 .app-status {
   flex-basis: 100%;
+  contain: inline-size;
   margin: 0;
-  color: var(--app-muted);
+  min-height: 1lh;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: end;
+
+  span {
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--app-text);
+  }
+
+  &[data-kind="done"] span {
+    color: var(--app-ok);
+  }
+
+  /* highlighted when it appears, then the highlight fades so it doesn't compete with the work */
+  &.is-new span {
+    animation: app-flash 2s ease-out;
+  }
+
+  &.is-new[data-kind="done"] span {
+    --app-flash: var(--app-ok-bg);
+  }
+}
+
+@keyframes app-flash {
+  0%,
+  40% {
+    background: var(--app-flash, var(--app-note-bg));
+  }
+
+  100% {
+    background: transparent;
+  }
+}
+
+/* no fade for people who turn motion down: the highlight stays a moment, then goes */
+@media (prefers-reduced-motion: reduce) {
+  .app-status.is-new span {
+    animation-timing-function: step-end;
+  }
 }
 
 .app-warning {
+  flex-basis: 100%;
   margin: 0;
   padding: 8px 10px;
   border-radius: 4px;
@@ -267,6 +412,12 @@ textarea {
     border-radius: 4px;
     background: var(--app-surface);
     cursor: pointer;
+
+    /* the same as the toolbar's: off while there's nothing to do, or a change is being written */
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
   }
 }
 
@@ -281,17 +432,6 @@ textarea {
   margin: 0;
   color: var(--app-muted);
   font-size: 12px;
-}
-
-.app-details-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-
-  .app-close {
-    padding: 2px 10px;
-  }
 }
 
 .app-kind {
