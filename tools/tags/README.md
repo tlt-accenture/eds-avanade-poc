@@ -39,6 +39,17 @@ Three sheets, kept together in a `/tagging/` folder in EW (each can be moved; se
 
 ### Plugin
 
+Modeled on AEM's Tags field in page properties:
+
+- **A Tags field:** a search box with a folder button beside it. Typing shows a scrollable list of
+  matching tags written AEM's way (`Avanade : Industry / Healthcare`), the likeliest first, with
+  ✓ on the page's own. Click one, or use the arrow keys and Enter, to add it, or take it off if it
+  was on. The page's tags show below as pills with the full path and ×.
+- **The folder** opens "browse all" in a new browser tab, using the whole screen: the tags in
+  columns, as in the app but for selecting only (a row opens a tag, its checkbox ticks it), with a
+  search box, "N selected", **Cancel** and **Select**. Select sends the picks back to the plugin as
+  pills and closes the tab; **Save tags** then saves them. If Tags was closed meanwhile, the tab
+  says so; if the browser blocks the tab, the same view opens inside the plugin.
 - **Save** re-reads the sheet and changes only the open page's row, so other pages' tags survive.
 - **Publish tags** previews and publishes the sheet. It publishes every page's saved tag changes,
   not only this page's.

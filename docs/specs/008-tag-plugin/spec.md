@@ -129,3 +129,28 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   pointing bulk metadata at it, a tag added in the app and saved on the home page with the plugin
   went only to the `/tagging/` sheets, and the home page's head carried it; the root sheets stayed
   untouched.
+- **An AEM-style Tags field** (2026-12-10, Tracy, from AEM page-properties screenshots). The plugin
+  opens to a Tags field instead of the full column browser: a combobox (type-ahead dropdown of
+  matching tags as `Namespace : Category / Tag`, ✓ on the page's own, which Tracy chose, arrows,
+  Enter and Esc), a folder button, and the page's tags as pills with the full path (Tracy's
+  choice). Search now ranks the likeliest tag first: the exact name, then names that start with
+  what was typed, then a word in the name that does, then the rest (`search()`, with a test).
+  AEM's Sort by and list view are left out for now.
+- **Browse all in a new tab** (2026-12-10). AEM opens its tag picker as a large modal. A plugin
+  can't: it lives in a frame EW sizes, and the only sizes are `dialog` (600 × 600) and
+  `fullsize-dialog`, chosen once when it opens. Tracy tried `fullsize-dialog`, but EW's side
+  panel can't pin full-size plugins as tabs, and it reopens the last panel when a page opens, so
+  a full-size Tags popped up over every page. So Tags stays a pinnable `dialog`, and the folder
+  opens the same page with `view=browse` in a new browser tab, on the site's own address (EW shows
+  plugins through its own). The tab asks the plugin for the taxonomy and the page's tags by
+  message; the plugin catches up first, so the tab starts from what's saved. Select sends the
+  picks back and closes the tab; Cancel just closes it. The columns work like the app's for
+  selecting only: a row opens its tag (highlighted, the tags inside it in the next column), its
+  checkbox ticks it, Enter or → opens, ← goes back, Space ticks. If Tags was closed meanwhile the
+  tab says so and keeps the picks; if the browser blocks the tab, the view opens inside the
+  plugin. Worth asking Adobe for: letting plugin tabs pop out to the full-size dialog, as EW's own
+  Blocks panel does.
+
+  Tested in EW on `tags-sandbox` (2026-12-10), by Tracy: the type-ahead, pills and folder; the
+  browse columns opening on the whole row; Select bringing the picks back and Save tags turning on;
+  Cancel leaving the pills alone.
