@@ -58,6 +58,17 @@ Three sheets, kept together in a `/tagging/` folder in EW (each can be moved; se
 
 ### App
 
+- **The toolbar,** pinned under the title while the page scrolls, answers three questions:
+  - **Where you are:** a trail, `All tags › Avanade › Industry › Healthcare`. **All tags** goes back
+    to the overview, where **Check pages** is (Esc does the same outside a text field); each step
+    after it goes back to that level. Unsaved edits stay.
+  - **What state your changes are in:** a status that stays, such as **● 2 unsaved changes**,
+    **Saved · not live yet**, or a green **✓ Live**.
+  - **What you can do:** **Undo · Save · Publish**, with what just happened right under them, kept
+    short (**✓ Saved**, **Undid: delete AI**) and highlighted for a moment so it's noticed. A save
+    or publish that fails shows in a warning line across the bar.
+
+  On narrow screens the trail takes its own row, with the status and buttons below it.
 - **Edit:** add namespaces and tags, rename them, describe them, move a tag under another one, and
   delete. Names can't repeat among siblings or contain `:` `/` `,`. **Undo** (or Ctrl+Z / ⌘Z outside
   a text field) takes back the last unsaved change, one at a time; typing in one field is one
@@ -74,11 +85,14 @@ Three sheets, kept together in a `/tagging/` folder in EW (each can be moved; se
   with the tag gets the other one instead (once, if it had both), the tags inside it move under the
   other one with their IDs, and the tag is removed. It asks first, needs no unsaved changes, and
   refuses if a tag inside would clash by name. Pages are retagged before the taxonomy is saved, so a
-  failure halfway leaves them on a tag that still exists. **Publish** then publishes both.
+  failure halfway leaves them on a tag that still exists. **Publish** then publishes both. While it
+  runs, the button reads **Merging…**, and nothing else can be started.
+- **Buttons are off when there's nothing to do:** **Move** until another place is picked, and Move,
+  **Merge…**, Undo and Save while a save or merge is being written.
 - **Changes made elsewhere** (in the taxonomy sheet, another tab or Adobe's app): coming back to
   the app, it shows the latest. With unsaved edits, it warns at once instead, and **Save** stays off
   so nobody's edits are overwritten. **Publish** makes the saved taxonomy live for the site.
-- **Check pages** (with nothing selected: **✕ Close** or Esc goes back to it) checks every tagged
+- **Check pages** (in the overview: **All tags** or Esc goes back to it) checks every tagged
   page. Pages that moved are found by their ID across the site, with **Move tags**; pages that are
   gone get **Remove tags**; tags on pages that are no longer in the taxonomy (deleted in Adobe's
   app, say) get **Remove tag**. **Publish tag changes** then publishes the tags sheet. It also notes
