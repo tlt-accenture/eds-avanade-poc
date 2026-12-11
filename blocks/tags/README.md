@@ -24,8 +24,8 @@ block can go in a template or fragment used by every post.
 
 - Reads `<meta property="article:tag">` from the page's head (written from the tags sheet).
 - Looks up names and groups in `/tagging/taxonomy.json`, with `tools/tags/shared/page-tags.js`.
-- Each tag links to `/tags?tag={id}`, the shared tag page (planned; until it exists the links lead to
-  "page not found").
+- Each tag links to `/tags?tag={id}`, the shared tag page, which lists every published page with that
+  tag (the Tag list block, `blocks/tag-list/`).
 - Headings, and tags no longer in the taxonomy, aren't shown.
 
 Styles are deliberately plain: links in the site's link colour and fonts, so a site restyles it in

@@ -7,8 +7,9 @@ Tagging for Experience Workspace (EW), modeled on AEM:
 - **Tags app** (`app/`), under EW's Apps: build and maintain the taxonomy, and see which pages use
   each tag. Design: `docs/specs/009-tag-app/spec.md`.
 - **Blocks for visitors** (optional): the **Tags** block (`blocks/tags/`) shows a page's own tags as
-  links, using the shared helper `shared/page-tags.js`. Related content and a shared tag page come
-  next. Design: `docs/specs/010-tag-blocks/spec.md`.
+  links to the shared tag page, which the **Tag list** block (`blocks/tag-list/`) runs. Both use the
+  shared helper `shared/page-tags.js`. Related content comes next. Design:
+  `docs/specs/010-tag-blocks/spec.md`.
 
 This folder is self-contained so it can be copied into any Edge Delivery repo: it imports nothing
 from the site's code, uses no build step and no site styles, and loads only EW's SDK from da.live.
@@ -175,12 +176,17 @@ Modeled on AEM's Tags field in page properties:
    **Save tags** and **Publish tags**. The site's `metadata-tags` sheet gets a row for the page, and
    the published page's head carries the tag's ID, e.g.
    `<meta property="article:tag" content="sandbox:topic/news">`.
-6. Optional: add the site's pages to its query index (`helix-query.yaml`) with a `tags` property, for
-   features such as related content.
-7. Optional, to show tags to visitors: copy `blocks/tags/` into the repo too (it uses
-   `tools/tags/shared/page-tags.js`, already in this folder). Authors add a **Tags** or
-   **Tags (inline)** block to a page; see `blocks/tags/README.md`. The block's links go to
-   `/tags?tag={id}`; the shared tag page they lead to is the next part of the feature.
+6. Optional, to show tags to visitors:
+   - **The Tags block:** copy `blocks/tags/` into the repo (it uses `tools/tags/shared/page-tags.js`,
+     already in this folder). Authors add a **Tags** or **Tags (inline)** block to a page; see
+     `blocks/tags/README.md`. Its labels link to the shared tag page, `/tags?tag={id}`.
+   - **The shared tag page:** copy `blocks/tag-list/`, and add a **pages** index to the site's query
+     index, `helix-query.yaml`, into `/query-index.json` with `title`, `description`, `image` and
+     `lastModified` (this repo's file is an example: it leaves out drafts, the library, fragments,
+     tools, the tagging sheets, the nav, the footer and `/tags`). If the site keeps its index in its
+     site configuration instead, add it there. Then create the page `/tags`, holding only a
+     **Tag list** block (see `blocks/tag-list/README.md`), and publish it. Pages enter the index when
+     they're published, so publish the site's pages once after adding the index.
 
 To try a branch before merging, open the app at `https://da.live/app/{org}/{site}/tools/tags/app/tags?ref={branch}`.
 
@@ -198,5 +204,5 @@ Add these to the app's or the library row's `path` when a site keeps its sheets 
 For example `…/tags.html?taxonomy=/taxonomy.json` for a site that keeps its taxonomy in the root, as
 Adobe's Tags app does.
 
-The blocks read the published taxonomy from `TAXONOMY` and link to `TAG_PAGE` (`/tags`), both at the
-top of `shared/page-tags.js`; change them there if the site keeps them elsewhere.
+The visitor blocks read `TAXONOMY`, `TAGS_SHEET` and `INDEX`, and link to `TAG_PAGE` (`/tags`), all at
+the top of `shared/page-tags.js`; change them there if the site keeps them elsewhere.
