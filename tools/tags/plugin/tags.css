@@ -627,7 +627,8 @@ input[type="search"] {
 
 .tags-suggested-about,
 .tags-suggested-none,
-.tags-suggested-status {
+.tags-suggested-status,
+.tags-suggest-about {
   margin: 0;
   color: var(--tags-muted);
   font-size: 12px;

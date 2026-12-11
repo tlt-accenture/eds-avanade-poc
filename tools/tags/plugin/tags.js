@@ -209,8 +209,11 @@ function renderSuggest(already = []) {
   const ids = (mine.length ? mine : mostUsed(sheetRows).filter(usable)).slice(0, 6);
   box.hidden = !ids.length;
   box.querySelector('.tags-suggest-label').textContent = mine.length
-    ? 'Recently used'
-    : 'Most used on this site';
+    ? 'Your recent tags'
+    : 'Popular tags';
+  box.querySelector('.tags-suggest-about').textContent = mine.length
+    ? 'Tags you\'ve added to pages recently, newest first. Kept in this browser. Click one to add it, then Save tags.'
+    : 'The tags on the most pages across this site. Once you\'ve added tags yourself, your recent ones show here instead. Click one to add it, then Save tags.';
   box.querySelector('ul').replaceChildren(...ids.map((id) => {
     const tag = taxonomy.byId.get(id);
     return el('li', {}, el('button', {
