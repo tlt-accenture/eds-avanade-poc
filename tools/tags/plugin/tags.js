@@ -154,14 +154,20 @@ function renderBrowser() {
   }));
 }
 
+// while searching, the results take the columns' place, with a line saying how many match
 function renderResults() {
-  const matches = search(pickable(), browseSearch.value);
-  results.replaceChildren(...(matches.length
+  const typed = browseSearch.value.trim();
+  const matches = search(pickable(), typed);
+  const n = matches.length;
+  $('.tags-results-line').textContent = n
+    ? `${n} ${n === 1 ? 'tag matches' : 'tags match'} "${typed}"`
+    : `No tags match "${typed}"`;
+  results.replaceChildren(...(n
     ? matches.map((tag) => el('li', {}, checkbox(tag, [
       el('span', { class: 'tags-crumb' }, [tag.namespace.name, ...tag.path.slice(0, -1)].join(' › ')),
       tag.description ? el('span', { class: 'tags-desc' }, tag.description) : '',
     ])))
-    : [el('li', { class: 'tags-empty' }, 'No tags match.')]));
+    : [el('li', { class: 'tags-empty' }, 'Try another word, or clear the search to browse all tags.')]));
 }
 
 // the dropdown under the search box: every matching tag as one line, ✓ on the page's own; it shows
@@ -290,7 +296,11 @@ function render() {
     const searching = Boolean(browseSearch.value.trim());
     browser.hidden = searching;
     results.hidden = !searching;
-    if (searching) renderResults(); else renderBrowser();
+    if (searching) renderResults();
+    else {
+      $('.tags-results-line').textContent = '';
+      renderBrowser();
+    }
     if (key && !root.contains(focused)) root.querySelector(key)?.focus();
     $('.tags-browse-count').textContent = `${picking.size} selected`;
     selectBtn.disabled = sameTags(picking, selected);
