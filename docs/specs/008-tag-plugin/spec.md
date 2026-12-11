@@ -224,3 +224,20 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   used tags", which is close to the old name. The tags shown are unchanged.
 
   Tested in EW on `tags-sandbox` (2026-12-11), by Tracy.
+- **Browse search results under the search box** (2026-12-11). Tracy found search results in
+  "Browse all tags" at the very bottom of the tab: easy to see for "news", easy to miss for
+  "logistics". **The cause was a bug:** while searching, the columns are meant to hide, but their
+  own display style beat `hidden`. So they stayed up, and the results became a third row under
+  them, at 742px of an 800px screen in the stand-in. The fix and two additions:
+  - **The columns really hide** while searching. The results take their place right under the
+    search box, at 122px.
+  - **A line under the search box** says how many tags match: "1 tag matches "news"", "3 tags
+    match …", or "No tags match …". The empty list adds "Try another word, or clear the search to
+    browse all tags."
+  - **The results box fits its results,** instead of filling the screen around one tag. A long
+    list scrolls inside it.
+
+  **Unchanged:** clearing the search brings the columns back, with the same tag open. Filtering the
+  columns themselves as you type was left out: more complex, and unlike AEM's picker.
+
+  Tested in EW on `tags-sandbox` (2026-12-11), by Tracy.
