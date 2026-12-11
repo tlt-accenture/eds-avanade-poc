@@ -185,3 +185,28 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
   suggestions could be added later as an optional extra.
 
   Tested in EW on `tags-sandbox` (2026-12-10), by Tracy.
+- **Refresh suggestions and image descriptions** (2026-12-11). Tracy found suggestions took a few
+  tries to catch up: the editor saves a few seconds after typing, and Tags read the page only when
+  the author came back to it. EW tells a plugin nothing when the page changes, so Tags has to read
+  it. Reading every 10 seconds was ruled out as too costly; instead, as Tracy chose:
+  - **↻ Refresh suggestions** beside the heading reads the page now. Its note says "Updated just
+    now.", or "No new words yet. The editor may still be saving; try again in a few seconds." when
+    the words haven't changed, and clears after 8 seconds. Tracy named it; "Check content" was
+    dropped because it sounds like a review of the page.
+  - **A line saying what's read:** "Read from this page's title, headings, text and image
+    descriptions (alt text), not its Metadata table. Click Refresh after you edit the page."
+  - **Image descriptions (alt text) count** like text (once). Tags on images, in DA or from AEM
+    Assets or Bynder, aren't read: that's Parts 7 and 8 of the plan.
+  - **The section stays** while any tag could still be suggested, with "No tags match this page's
+    words yet.", so Refresh is there when it's useful. It hides only when every tag is on the page.
+  - **Coming back to Tags,** a read that finds the same words looks once more 5 seconds later: one
+    extra read, not polling.
+  - **A press on Refresh doesn't start the come-back check,** because its redraw could move the
+    link from under the click.
+
+  Still as designed: a tag already on the page is never suggested, even when the page's words
+  match it (Tracy's test: "transportation" matched Logistics, which `/` already had). Tracy chose
+  not to show those.
+
+  Tested in EW on `tags-sandbox` (2026-12-11), by Tracy: Refresh suggestions. Image descriptions
+  tested in the stand-in.
