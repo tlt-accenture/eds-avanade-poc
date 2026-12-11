@@ -238,6 +238,22 @@ input[type="search"] {
   .tags-results {
     min-height: 0;
     overflow: auto;
+
+    /* their own display would otherwise win over hidden, leaving the columns up while searching */
+    &[hidden] {
+      display: none;
+    }
+  }
+}
+
+/* while searching: how many tags match, right under the search box */
+.tags-results-line {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+
+  &:empty {
+    display: none;
   }
 }
 
@@ -398,7 +414,10 @@ input[type="search"] {
   overflow-wrap: anywhere;
 }
 
+/* as tall as its results, scrolling only when they don't fit */
 .tags-results {
+  align-self: start;
+  max-height: 100%;
   margin: 0;
   padding: 4px 0;
   list-style: none;
