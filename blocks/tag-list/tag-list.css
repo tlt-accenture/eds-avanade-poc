@@ -1,0 +1,84 @@
+/* Plain on purpose, like the Tags block: the site's fonts and link colour carry over. A tag's
+   pages as a list (title, description, date), or the directory of every tag. */
+.tag-list h1 {
+  margin-block-end: 8px;
+}
+
+.tag-list-intro,
+.tag-list-count,
+.tag-list-shown {
+  margin: 0 0 16px;
+}
+
+.tag-list-count,
+.tag-list-shown,
+.tag-list-date {
+  color: var(--color-gray-600, inherit);
+  font-size: var(--body-font-size-xs, 0.875rem);
+}
+
+.tag-list-pages {
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-block: 16px;
+    border-block-end: 1px solid var(--color-gray-200, #ddd);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.tag-list-title {
+  font-size: var(--body-font-size-l, 1.25rem);
+  font-weight: 700;
+  color: var(--color-link, inherit);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.tag-list-more {
+  padding: 8px 20px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.tag-list-group {
+  margin-block-end: 24px;
+
+  h2 {
+    margin-block-end: 8px;
+    font-size: var(--body-font-size-m, 1.125rem);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    color: var(--color-link, inherit);
+  }
+}
