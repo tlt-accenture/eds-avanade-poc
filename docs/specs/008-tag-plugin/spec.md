@@ -210,3 +210,17 @@ with its child tags (the owner's note from step 1, for the new app's Find pages)
 
   Tested in EW on `tags-sandbox` (2026-12-11), by Tracy: Refresh suggestions. Image descriptions
   tested in the stand-in.
+- **"Your recent tags" and "Popular tags"** (2026-12-11). The Recently used section's names
+  change. Tracy found "Most used on this site" unclear: used by whom, "this site" can read as
+  this page, and the name changed with no reason given. As Tracy chose (option A of three):
+  - **Your recent tags** (was "Recently used"): *"Tags you've added to pages recently, newest
+    first. Kept in this browser. Click one to add it, then Save tags."*
+  - **Popular tags** (was "Most used on this site"): *"The tags on the most pages across this site.
+    Once you've added tags yourself, your recent ones show here instead. Click one to add it, then
+    Save tags."*
+
+  Each name says whose tags they are, and the line under it explains the switch. **Not chosen:**
+  one name for both ("Quick picks"), which hides where the tags come from, and WordPress's "Most
+  used tags", which is close to the old name. The tags shown are unchanged.
+
+  Tested in EW on `tags-sandbox` (2026-12-11), by Tracy.

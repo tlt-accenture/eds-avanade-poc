@@ -53,10 +53,11 @@ Modeled on AEM's Tags field in page properties:
   suggestions** reads the page again after the author edits it; if the editor hasn't saved yet, it
   says "No new words yet" and to try again in a few seconds. Coming back to Tags also updates
   them. Nothing is added without a click.
-- **Recently used:** a section above **Save tags** offers up to six one-click tags: the ones this
-  author added in their recent saves, newest first (remembered in their browser, for each site), or
-  the site's most used tags until they have some. Never tags already on the page, headings, or tags
-  no longer in the taxonomy.
+- **Your recent tags / Popular tags:** a section above **Save tags** offers up to six one-click
+  tags. **Your recent tags** are the ones this author added in their recent saves, newest first
+  (remembered in their browser, for each site). Until they have some, **Popular tags** are the tags
+  on the most pages across the site. A line under the name says where the tags come from. Never
+  tags already on the page, headings, or tags no longer in the taxonomy.
 - **Headings and required headings:** a heading like Industry can't be ticked (it has no checkbox
   and isn't in the search), only the tags inside it. While a page has no tag from a required
   heading, a reminder says so under the pills, and **Save tags** asks "Save anyway, or add one
