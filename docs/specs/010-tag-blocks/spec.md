@@ -1,7 +1,7 @@
 # Tag blocks for visitors
 
 Date: 2026-12-11
-Status: the Tags block and the shared tag page built and tested in EW (2026-12-11); Related planned
+Status: the Tags block, the shared tag page and Related built and tested in EW (2026-12-11)
 
 Part 7 #1 of the tag plugin working plan: show visitors the tags authors pick with the plugin
 (`008-tag-plugin`) and manage in the app (`009-tag-app`). Modeled on two references Tracy chose: the
@@ -75,10 +75,50 @@ description, image and date (`lastModified`), into `/query-index.json`. It's pub
 what the pages already show. A page enters the index when it's published, so after the change goes
 live, the site's existing pages need publishing (or indexing) once.
 
-## Next: Related
+## Related (built)
 
-"More on Healthcare": a few published pages sharing the most tags with this one, as cards, from the
-same tags sheet, index and helper.
+- **What it shows:** other published pages sharing this page's tags, as cards: the page's image,
+  its title as a link (the whole card is the link) and its description, no date. A heading
+  ("Related" by default) above, and **See all: {tag}** below, linking to the shared tag page for the
+  tag the cards share most (the page's own tag order breaks a tie). No See all when no card shares
+  a tag.
+- **Which pages:** most tags in common first, then the newest. Never the page itself, and **only
+  published pages**: which pages have a tag comes from the tags sheet, their title, description,
+  image and date from the query index, as on the tag page. Unlike the tag page, tags under a tag
+  don't count: a page matches only on the exact tag.
+- **Nothing related:** the block removes itself, so a visitor never sees an empty heading.
+- **Optional rows**, each a name in the left column and its value in the right (a one-column row is
+  ignored):
+  - **Title:** the heading.
+  - **Count:** how many cards, 3 by default.
+  - **Tag:** the automatic picks come only from this tag, and See all goes to it. The tag's name in
+    any capitals, or its path (`Industry / Retail & Consumer`) when two tags share a name.
+  - **Pages:** links, one per line, shown first in that order. A chosen page that's unpublished or
+    deleted is skipped and its slot filled; the rest fill automatically up to the Count.
+- **A Tag row that matches no tag** (a typo, or a tag renamed since: the row holds the name, not the
+  ID): the block falls back to the page's own tags and, on the preview site only (`.aem.page`,
+  `localhost`), shows a note for authors above the heading: *Tag "X" wasn't found, so these are the
+  automatic picks. Check the Tag row.* Visitors on the live site never see it.
+- **Card images:** the index's `image` at card size (750 wide, WebP). A page without its own image,
+  or with only Edge Delivery's `/default-meta-image.png` (which many sites, these two included,
+  don't have), gets the site's **card image**: the first image on the page `/tagging/card-image`,
+  which authors keep for branding. One for the whole site, no per-block override. An image that
+  won't load gives way to the card image, then to a grey 16:9 placeholder, so cards stay in line.
+  Until `/tagging/card-image` exists, cards without an image show the placeholder.
+- **Layout:** a grid of cards at least 300px wide, as many per row as fit, one per row on phones.
+
+### Decisions for Related (owner, 2026-12-11)
+
+8. **3 cards** by default, with a **Count** row; the heading **"Related"**, with a **Title** row;
+   **image, title and description**, no date; **hidden** when nothing is related;
+   **"See all: {tag}"**.
+9. **A branded card image** for pages without one, set site-wide on `/tagging/card-image`, with no
+   per-block override. Not chosen: a grey box for a page that doesn't exist. A page that isn't
+   published isn't listed at all.
+10. **Author choice:** a **Tag** row and a **Pages** row. Chosen pages come first and the rest **fill
+    automatically**; an unpublished or deleted chosen page is **skipped** and its slot filled. The
+    Tag row keeps **tag names**, easy to type, so a renamed tag stops matching; the preview-only
+    note catches it.
 
 ## Testing
 
@@ -88,9 +128,19 @@ same tags sheet, index and helper.
   - the tag page: a tag's published pages including tags under it, newest first; ten at a time and
     Show more (25 pages); the directory with a linked group heading and counts, leaving out a tagged
     draft; a tag not in the taxonomy
+- `test/blocks/related.test.js` and `test/blocks/related-no-card-image.test.js`: most tags in
+  common then newest; never the page itself, drafts or unrelated pages; Title and Count; See all to
+  the tag shared most; card size; the card image for a page without one or with only the default;
+  a broken image giving way to the card image, then the placeholder; the Tag row by name and by
+  path; the Pages row (first, missing pages skipped, the rest filled); a Tag row matching no tag,
+  with the note; chosen pages on an untagged page, without See all; nothing related; no card image
+  set up.
 
-  With the taxonomy tests, 46 pass.
-- A stand-in page with the Avanade styles: both Tags looks; a tag's page and the directory.
+  With the taxonomy tests, 58 pass.
+- A stand-in page with the Avanade styles: both Tags looks; a tag's page and the directory; Related
+  with and without rows, the note, the card image and the placeholder.
 - EW on `accenture-eds/tags-sandbox` (2026-12-11), by Tracy: the Tags block (grouped, inline, a
   label) on `/`; the shared tag page (directory, a tag's page, a tag not found), after the index was
-  added there and `/tags` and `/` were published.
+  added there and `/tags` and `/` were published; Related on `/` (automatic cards, broken images
+  fixed) and its Tag and Pages rows. The card image itself is tested in the stand-in only, until
+  `/tagging/card-image` is created on the sandbox.

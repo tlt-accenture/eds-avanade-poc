@@ -7,9 +7,9 @@ Tagging for Experience Workspace (EW), modeled on AEM:
 - **Tags app** (`app/`), under EW's Apps: build and maintain the taxonomy, and see which pages use
   each tag. Design: `docs/specs/009-tag-app/spec.md`.
 - **Blocks for visitors** (optional): the **Tags** block (`blocks/tags/`) shows a page's own tags as
-  links to the shared tag page, which the **Tag list** block (`blocks/tag-list/`) runs. Both use the
-  shared helper `shared/page-tags.js`. Related content comes next. Design:
-  `docs/specs/010-tag-blocks/spec.md`.
+  links to the shared tag page, which the **Tag list** block (`blocks/tag-list/`) runs; the
+  **Related** block (`blocks/related/`) shows other pages sharing the page's tags, as cards. All
+  three use the shared helper `shared/page-tags.js`. Design: `docs/specs/010-tag-blocks/spec.md`.
 
 This folder is self-contained so it can be copied into any Edge Delivery repo: it imports nothing
 from the site's code, uses no build step and no site styles, and loads only EW's SDK from da.live.
@@ -187,6 +187,10 @@ Modeled on AEM's Tags field in page properties:
      site configuration instead, add it there. Then create the page `/tags`, holding only a
      **Tag list** block (see `blocks/tag-list/README.md`), and publish it. Pages enter the index when
      they're published, so publish the site's pages once after adding the index.
+   - **Related:** copy `blocks/related/`; it uses the same index and helper as the shared tag page.
+     Authors add a **Related** block, optionally with Title, Count, Tag and Pages rows (see
+     `blocks/related/README.md`). For pages without an image, create `/tagging/card-image` holding
+     one image, and publish it; until then those cards show a grey placeholder.
 
 To try a branch before merging, open the app at `https://da.live/app/{org}/{site}/tools/tags/app/tags?ref={branch}`.
 
