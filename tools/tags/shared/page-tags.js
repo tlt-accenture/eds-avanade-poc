@@ -11,6 +11,21 @@ export const TAGS_SHEET = '/tagging/metadata-tags.json';
 export const INDEX = '/query-index.json';
 // the shared tag page: lists the pages with the tag in its ?tag= parameter
 export const TAG_PAGE = '/tags';
+// a page authors keep one image on: the picture for cards whose page has none of its own
+export const CARD_IMAGE = '/tagging/card-image';
+
+// the card image's address, or '' while nobody has set one up
+let cardImage;
+export function loadCardImage() {
+  cardImage ??= fetch(`${CARD_IMAGE}.plain.html`)
+    .then((resp) => (resp.ok ? resp.text() : ''))
+    .then((html) => {
+      const src = new DOMParser().parseFromString(html, 'text/html').querySelector('img')?.getAttribute('src');
+      return src ? new URL(src, new URL(CARD_IMAGE, window.location.href)).href : '';
+    })
+    .catch(() => '');
+  return cardImage;
+}
 
 export const tagLink = (tag) => `${TAG_PAGE}?tag=${encodeURIComponent(tag.id)}`;
 
