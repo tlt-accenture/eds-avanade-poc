@@ -1,0 +1,61 @@
+/* Plain on purpose: links in the site's link colour, so each site's own styles carry over. Grouped,
+   like a newsroom sidebar (a small heading per group, links separated by •), or one line ("Tags:
+   AI, AI Safety") with the inline variant. */
+.tags nav {
+  display: grid;
+  gap: 12px;
+}
+
+.tags ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tags li + li::before {
+  content: "•";
+  padding-inline: 8px;
+  color: var(--color-gray-500, currentcolor);
+}
+
+.tags a {
+  color: var(--color-link, inherit);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.tags-label,
+.tags-group-name {
+  margin: 0 0 4px;
+  font-size: var(--body-font-size-xs, 0.875rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tags.inline nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+
+  .tags-label {
+    margin: 0;
+    font-size: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  li + li::before {
+    content: ",";
+    padding: 0 6px 0 0;
+    color: inherit;
+  }
+}

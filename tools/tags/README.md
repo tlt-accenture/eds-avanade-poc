@@ -6,6 +6,9 @@ Tagging for Experience Workspace (EW), modeled on AEM:
   it, tick tags, and save them for the open page. Design: `docs/specs/008-tag-plugin/spec.md`.
 - **Tags app** (`app/`), under EW's Apps: build and maintain the taxonomy, and see which pages use
   each tag. Design: `docs/specs/009-tag-app/spec.md`.
+- **Blocks for visitors** (optional): the **Tags** block (`blocks/tags/`) shows a page's own tags as
+  links, using the shared helper `shared/page-tags.js`. Related content and a shared tag page come
+  next. Design: `docs/specs/010-tag-blocks/spec.md`.
 
 This folder is self-contained so it can be copied into any Edge Delivery repo: it imports nothing
 from the site's code, uses no build step and no site styles, and loads only EW's SDK from da.live.
@@ -174,6 +177,10 @@ Modeled on AEM's Tags field in page properties:
    `<meta property="article:tag" content="sandbox:topic/news">`.
 6. Optional: add the site's pages to its query index (`helix-query.yaml`) with a `tags` property, for
    features such as related content.
+7. Optional, to show tags to visitors: copy `blocks/tags/` into the repo too (it uses
+   `tools/tags/shared/page-tags.js`, already in this folder). Authors add a **Tags** or
+   **Tags (inline)** block to a page; see `blocks/tags/README.md`. The block's links go to
+   `/tags?tag={id}`; the shared tag page they lead to is the next part of the feature.
 
 To try a branch before merging, open the app at `https://da.live/app/{org}/{site}/tools/tags/app/tags?ref={branch}`.
 
@@ -190,3 +197,6 @@ Add these to the app's or the library row's `path` when a site keeps its sheets 
 
 For example `…/tags.html?taxonomy=/taxonomy.json` for a site that keeps its taxonomy in the root, as
 Adobe's Tags app does.
+
+The blocks read the published taxonomy from `TAXONOMY` and link to `TAG_PAGE` (`/tags`), both at the
+top of `shared/page-tags.js`; change them there if the site keeps them elsewhere.
