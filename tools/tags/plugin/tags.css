@@ -600,6 +600,43 @@ input[type="search"] {
   font-size: 12px;
 }
 
+/* the heading with Refresh beside it, then what's read, then the result of a refresh */
+.tags-suggested-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.tags-suggested .tags-refresh {
+  padding: 0;
+  border: 0;
+  font-size: 12px;
+
+  &:hover {
+    background: none;
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    color: var(--tags-muted);
+    cursor: default;
+  }
+}
+
+.tags-suggested-about,
+.tags-suggested-none,
+.tags-suggested-status {
+  margin: 0;
+  color: var(--tags-muted);
+  font-size: 12px;
+}
+
+.tags-suggested-status:empty {
+  display: none;
+}
+
 .tags-suggested:not([hidden]) + .tags-suggest {
   margin-top: -12px;
   border-top: 0;

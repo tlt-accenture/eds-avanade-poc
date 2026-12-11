@@ -46,10 +46,13 @@ Modeled on AEM's Tags field in page properties:
   matching tags written AEM's way (`Avanade : Industry / Healthcare`), the likeliest first, with
   ✓ on the page's own. Click one, or use the arrow keys and Enter, to add it, or take it off if it
   was on. The page's tags show below as pills with the full path and ×.
-- **Suggested for this page:** tags whose name or keywords appear in the page's title, headings or
-  text, as whole words (plurals count), best first, up to five, each with why ("matches "hospital"
-  (2×)"). Not descriptions, tags already on the page, or headings. It updates when the author comes
-  back to Tags after writing more. Nothing is added without a click.
+- **Suggested for this page:** tags whose name or keywords appear in the page's title, headings,
+  text or image descriptions (alt text), as whole words (plurals count), best first, up to five,
+  each with why ("matches "hospital" (2×)"). Not the Metadata table, tag descriptions, tags
+  already on the page, or headings. A line under the heading says what's read. **↻ Refresh
+  suggestions** reads the page again after the author edits it; if the editor hasn't saved yet, it
+  says "No new words yet" and to try again in a few seconds. Coming back to Tags also updates
+  them. Nothing is added without a click.
 - **Recently used:** a section above **Save tags** offers up to six one-click tags: the ones this
   author added in their recent saves, newest first (remembered in their browser, for each site), or
   the site's most used tags until they have some. Never tags already on the page, headings, or tags

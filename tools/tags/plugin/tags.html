@@ -33,8 +33,14 @@
         </div>
         <p class="tags-warning" role="alert" hidden></p>
         <section class="tags-suggested" aria-labelledby="suggested-label" hidden>
-          <h2 id="suggested-label">Suggested for this page</h2>
+          <div class="tags-suggested-head">
+            <h2 id="suggested-label">Suggested for this page</h2>
+            <button type="button" class="tags-refresh" data-action="refresh-suggestions">↻ Refresh suggestions</button>
+          </div>
+          <p class="tags-suggested-about">Read from this page's title, headings, text and image descriptions (alt text), not its Metadata table. Click Refresh after you edit the page.</p>
           <ul></ul>
+          <p class="tags-suggested-none" hidden>No tags match this page's words yet.</p>
+          <p class="tags-suggested-status" role="status"></p>
         </section>
         <section class="tags-suggest" aria-labelledby="suggest-label" hidden>
           <h2 id="suggest-label" class="tags-suggest-label"></h2>
