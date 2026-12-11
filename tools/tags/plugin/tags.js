@@ -169,11 +169,13 @@ function renderResults() {
 // one-click tags, in their own section above Save tags: the author's recent ones, or the site's
 // most used until they have some; never ones already on the page, headings, or unknown tags
 // the page's title (its first heading), its other headings and its text, each counted once, without
-// its Metadata table; a space after every element, so words in separate blocks don't run together
+// its Metadata table; image descriptions (alt text) count as text; a space after every element, so
+// words in separate blocks don't run together
 function wordsOf(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('.metadata').forEach((block) => block.remove());
   const content = doc.querySelector('main') || doc.body;
+  content.querySelectorAll('img[alt]').forEach((img) => img.after(` ${img.alt} `));
   content.querySelectorAll('*').forEach((node) => node.append(' '));
   const [first, ...rest] = [...content.querySelectorAll('h1, h2, h3, h4, h5, h6')];
   const title = first?.tagName === 'H1' ? first : null;
@@ -187,7 +189,9 @@ function wordsOf(html) {
 function renderSuggested() {
   const box = $('.tags-suggested');
   const suggestions = TAB ? [] : suggestTags(taxonomy.tags, pageWords, selected);
-  box.hidden = !suggestions.length;
+  // shown while some tag could still be suggested, so Refresh is there to find it
+  box.hidden = TAB || !taxonomy.tags.some((tag) => !isHeading(tag) && !selected.has(tag.id));
+  box.querySelector('.tags-suggested-none').hidden = suggestions.length > 0;
   box.querySelector('ul').replaceChildren(...suggestions.map(({ tag, matches }) => el(
     'li',
     {},
@@ -503,7 +507,7 @@ function refresh() {
       state = sheet;
       if (changed) say('Updated with changes made in the Tags app or another tab since Tags opened.');
       if (redraw) render();
-      return { rows, changed };
+      return { rows, changed, reworded };
     } finally {
       refreshing = undefined;
     }
@@ -570,7 +574,34 @@ root.addEventListener('change', (e) => {
   if (e.target.matches('input[data-id]')) toggle(e.target.dataset.id, e.target.checked);
 });
 
+// Refresh suggestions: read the page now. The editor saves a few seconds after typing, so if the
+// words haven't changed yet, say so rather than look broken. The note clears after a while.
+let lastCheck = 0;
+let noteTimer;
+async function refreshSuggestions() {
+  const button = $('.tags-refresh');
+  const note = $('.tags-suggested-status');
+  const tell = (text) => {
+    note.textContent = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { note.textContent = ''; }, 8000);
+  };
+  button.disabled = true;
+  note.textContent = 'Reading the page…';
+  try {
+    lastCheck = Date.now();
+    const { reworded } = await refresh();
+    tell(reworded ? 'Updated just now.'
+      : 'No new words yet. The editor may still be saving; try again in a few seconds.');
+  } catch {
+    tell('Couldn\'t read the page. Try again.');
+  } finally {
+    button.disabled = false;
+  }
+}
+
 root.addEventListener('click', (e) => {
+  if (e.target.closest('[data-action="refresh-suggestions"]')) refreshSuggestions();
   const remove = e.target.closest('[data-remove]');
   if (remove) toggle(remove.dataset.remove, false);
   const row = e.target.closest('.tags-row');
@@ -616,16 +647,26 @@ browseSearch.addEventListener('input', render);
 
 // coming back to the plugin: its window gets focus, its tab shows again, or the author clicks in
 // it (a click doesn't refocus a plugin that kept focus while the author was elsewhere). At most
-// every few seconds, so ticking several tags doesn't re-read everything each time.
-let lastCheck = 0;
+// every few seconds, so ticking several tags doesn't re-read everything each time. If the page's
+// words haven't changed, the editor may still be saving: read it once more a little later.
+let lookAgain;
 const recheck = () => {
   if (!daFetch || stale || Date.now() - lastCheck < 3000) return;
   lastCheck = Date.now();
   checkStillHere();
-  refresh().catch(() => {});
+  refresh().then(({ reworded }) => {
+    if (reworded || lookAgain) return;
+    lookAgain = setTimeout(() => {
+      lookAgain = undefined;
+      refresh().catch(() => {});
+    }, 5000);
+  }).catch(() => {});
 };
 window.addEventListener('focus', recheck);
-document.addEventListener('pointerdown', recheck);
+// not on Refresh suggestions: a redraw between press and release could move it from under the click
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest?.('[data-action="refresh-suggestions"]')) recheck();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') recheck();
 });
